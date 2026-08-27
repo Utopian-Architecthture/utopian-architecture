@@ -116,6 +116,70 @@ def upload_image_to_cloudinary(file, folder_name="utopia", folder=None):
         print(f"Local file upload error: {e}")
         return None
 
+ALLOWED_VIDEO_EXTENSIONS = {'mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv', 'ogg'}
+
+def allowed_video_file(filename):
+    """Check if the file has an allowed video extension."""
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_VIDEO_EXTENSIONS
+
+def upload_video_to_cloudinary(file, folder_name="utopia"):
+    """
+    Uploads a video file to Cloudinary, or falls back to local storage if Cloudinary is not configured.
+    Returns:
+        The secure URL of the uploaded video if successful, or None if failed.
+    """
+    if not file or file.filename == '':
+        return None
+
+    if not allowed_video_file(file.filename):
+        return None
+
+    try:
+        file.seek(0)
+    except Exception:
+        pass
+
+    if ensure_cloudinary_configured():
+        try:
+            upload_result = cloudinary.uploader.upload(
+                file,
+                folder=f"utopia/{folder_name}",
+                resource_type="video"
+            )
+            if upload_result.get("secure_url"):
+                return upload_result.get("secure_url")
+            elif upload_result.get("url"):
+                return upload_result.get("url")
+        except Exception as e:
+            print(f"Cloudinary video upload error: {e}. Falling back to local storage...")
+            try:
+                file.seek(0)
+            except Exception:
+                pass
+
+    # Local fallback
+    try:
+        import time
+        filename = secure_filename(file.filename)
+        if '.' in filename:
+            name_parts = filename.rsplit('.', 1)
+            timestamped_filename = f"{name_parts[0]}_{int(time.time())}.{name_parts[1]}"
+        else:
+            timestamped_filename = f"{filename}_{int(time.time())}"
+
+        basedir = os.path.abspath(os.path.dirname(__file__))
+        upload_folder = os.path.join(basedir, 'static', 'uploads', folder_name)
+        os.makedirs(upload_folder, exist_ok=True)
+
+        filepath = os.path.join(upload_folder, timestamped_filename)
+        file.seek(0)
+        file.save(filepath)
+
+        return f"/static/uploads/{folder_name}/{timestamped_filename}"
+    except Exception as e:
+        print(f"Local video upload error: {e}")
+        return None
+
 def delete_image_from_cloudinary(image_url):
     """
     Deletes an image from Cloudinary given its secure URL, or from local storage if it's a local file.

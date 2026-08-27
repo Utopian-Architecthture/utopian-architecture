@@ -1,0 +1,264 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ project.title }} – Utopia Furniture &amp; D&eacute;cor{% endblock %}
+
+{% block styles %}
+  <style>
+    .project-detail-section {
+      background-color: #fdfcf9;
+      padding: 60px 0 80px;
+    }
+    .project-detail-back {
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      border-color: #cca471;
+      color: #906e49;
+      transition: all 0.3s ease;
+    }
+    .project-detail-back:hover {
+      background-color: #cca471;
+      color: #fff;
+      border-color: #cca471;
+    }
+    .project-detail-status-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #cca471;
+      color: #ffffff;
+      border-radius: 4px;
+      padding: 5px 14px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 10px rgba(204,164,113,0.2);
+    }
+    .project-header-wrap {
+      max-width: 800px;
+      margin: 0 auto 50px;
+      text-align: center;
+    }
+    .project-detail-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 4vw, 3.5rem);
+      color: #1b1b1b;
+      margin-bottom: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .project-detail-location {
+      color: #cca471;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 25px;
+      background: rgba(204, 164, 113, 0.08);
+      padding: 6px 18px;
+      border-radius: 30px;
+      border: 1px solid rgba(204, 164, 113, 0.15);
+    }
+    .project-detail-location i {
+      font-size: 15px;
+      margin-right: 2px;
+    }
+    .project-divider {
+      width: 60px;
+      height: 2px;
+      background: #cca471;
+      margin: 0 auto 25px;
+    }
+    .project-detail-description {
+      color: #555555;
+      font-size: 17px;
+      line-height: 1.8;
+      max-width: 750px;
+      margin: 0 auto;
+      text-align: center;
+      font-family: 'Jost', sans-serif;
+      font-style: italic;
+    }
+    .project-detail-embed-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(27, 31, 35, 0.08);
+      background: #000;
+      aspect-ratio: 16 / 9;
+      margin-bottom: 20px;
+    }
+    .project-detail-embed-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .project-detail-empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: #999;
+    }
+    .project-detail-empty i {
+      font-size: 44px;
+      margin-bottom: 15px;
+      display: block;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+    <!-- Breadcrumb Section Starts -->
+    <section class="breadcrumb position-relative mb-0">
+      <div class="overlay"></div>
+      <div class="container position-absolute top-50 start-50 translate-middle text-center">
+        <div class="breadcrumb-inner mt-8">
+          <h2 class="grey mb-0">{{ project.title }}</h2>
+          <p class="mb-0 text-light">
+            <a href="{{ url_for('home') }}" class="text-decoration-none secondary">Home</a>
+            <span class="mx-2">&rarr;</span>
+            <a href="{{ url_for('projects') }}" class="text-decoration-none secondary">Projects</a>
+            <span class="mx-2">&rarr;</span> {{ project.title }}
+          </p>
+        </div>
+      </div>
+    </section>
+    <!-- Breadcrumb Section Ends -->
+
+    <section class="project-detail-section py-5">
+      <div class="container">
+        <div class="row mb-4">
+          <div class="col-12 text-center text-md-start">
+            <a href="{{ url_for('projects') }}" class="btn btn-outline-secondary px-4 py-2 project-detail-back">
+              <i class="fa fa-arrow-left me-2"></i> Back to Projects
+            </a>
+          </div>
+        </div>
+
+        <div class="project-header-wrap">
+          {% if project.status %}
+            <div><span class="project-detail-status-chip">{{ project.status }}</span></div>
+          {% endif %}
+          <h1 class="project-detail-title">{{ project.title }}</h1>
+          {% if project.location %}
+            <div class="project-detail-location">
+              <i class="fa fa-map-marker"></i> {{ project.location }}
+            </div>
+          {% endif %}
+          <div class="project-divider"></div>
+          {% if project.description %}
+            <p class="project-detail-description">{{ project.description }}</p>
+          {% endif %}
+        </div>
+
+        {% if media %}
+          <div class="gallery-grid">
+            {% for item in media %}
+              {% if item.type == 'video' %}
+                {% if 'youtube.com' in item.url or 'youtu.be' in item.url or 'vimeo.com' in item.url %}
+                  <div class="project-detail-embed-wrap">
+                    {% if 'youtu.be' in item.url %}
+                      <iframe src="https://www.youtube.com/embed/{{ item.url.split('/')[-1].split('?')[0] }}" title="{{ project.title }}" allowfullscreen></iframe>
+                    {% elif 'youtube.com' in item.url %}
+                      <iframe src="{{ item.url | replace('watch?v=', 'embed/') }}" title="{{ project.title }}" allowfullscreen></iframe>
+                    {% else %}
+                      <iframe src="{{ item.url }}" title="{{ project.title }}" allowfullscreen></iframe>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <div class="gallery-item video-item" data-media-type="video" data-video-url="{{ item.url }}" data-image-url="">
+                    <video controls muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;">
+                      <source src="{{ item.url }}">
+                    </video>
+                    <div class="gallery-overlay">
+                      <div class="overlay-text text-center text-white p-3">
+                        <i class="fa fa-play-circle mb-2"></i>
+                      </div>
+                    </div>
+                  </div>
+                {% endif %}
+              {% else %}
+                <div class="gallery-item" data-media-type="image" data-image-url="{{ item.url }}">
+                  <img src="{{ item.url }}" alt="{{ project.title }}" loading="lazy">
+                  <div class="gallery-overlay">
+                    <div class="overlay-text text-center text-white p-3">
+                      <i class="fa fa-search-plus mb-2"></i>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="project-detail-empty">
+            <i class="fa-solid fa-image"></i>
+            No photos or videos have been added for this project yet.
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Lightbox Preview Markup -->
+    <div id="gallery-lightbox" class="lightbox" aria-hidden="true" role="dialog">
+      <button class="lightbox-close" aria-label="Close Preview"><i class="fa fa-times"></i></button>
+      <button class="lightbox-prev" aria-label="Previous Image"><i class="fa fa-angle-left"></i></button>
+      <div class="lightbox-content">
+        <img class="lightbox-img" src="" alt="Gallery Preview" />
+        <video class="lightbox-video" controls muted playsinline preload="metadata" style="display:none;max-width:100%;max-height:85vh;width:auto;height:auto;background:#000;border-radius:12px;">
+          <source src="" type="video/mp4">
+        </video>
+        <div class="lightbox-counter">0 / 0</div>
+      </div>
+      <button class="lightbox-next" aria-label="Next Image"><i class="fa fa-angle-right"></i></button>
+    </div>
+
+    <!-- Appointment Section Starts -->
+    <div class="appointment py-5 bg-secondarylight">
+      <div class="container">
+        <div class="appointment-inner">
+          <div class="row align-items-center gy-4">
+            <div class="col-lg-3 col-md-4">
+              <div class="appointment-left">
+                <ul class="d-flex align-items-center justify-content-center justify-content-lg-start">
+                  <li class="me-3 pe-3 border-end border-2 border-white">
+                    <img src="{{ url_for('static', filename='img/icons/chat.png') }}" alt="chat" style="height: 44px; width: 44px">
+                  </li>
+                  <li class="teko">
+                    <span class="h6 primary mb-0">Consult Our Studio</span>
+                    <span class="d-block h3 mb-0 text-dark">
+                      <a href="tel:+917351949490" class="text-decoration-none text-dark">
+                        +91 7351949490
+                      </a>
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="col-lg-6 col-md-8">
+              <div class="appointment-center">
+                <p class="mb-0">
+                  Ready to transform your space? Meet with our principal
+                  designers to share your vision and start crafting a home that
+                  is uniquely yours.
+                </p>
+              </div>
+            </div>
+            <div class="col-lg-3">
+              <div class="appointment-right text-center text-lg-end">
+                <a href="https://wa.me/917351949490?text=Hello%20Utopia%20Team!%20I%20would%20like%20to%20schedule%20a%20consultation%20for%20interior%20design%20services." target="_blank" class="btn-primary">
+                  Book Consultation
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Appointment Section Ends -->
+{% endblock %}

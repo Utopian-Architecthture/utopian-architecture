@@ -1,8 +1,164 @@
 {% extends 'admin/layout.html' %}
 
-{% block title %}Ongoing Projects – UtopiaAdmin{% endblock %}
+{% block title %}Our Projects – UtopiaAdmin{% endblock %}
 
 {% block content %}
+    <style>
+        .gallery-cat-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+            padding: 15px;
+            box-sizing: border-box;
+        }
+
+        .op-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .op-field label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #444;
+            font-size: 14px;
+        }
+
+        .op-field input[type="text"],
+        .op-field input[type="number"],
+        .op-field input[type="url"],
+        .op-field textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .op-media-block {
+            border: 1px solid #eee;
+            background: #fafaf9;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 18px;
+        }
+
+        .op-media-hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: 6px;
+        }
+
+        .op-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .op-preview-tile {
+            position: relative;
+            height: 90px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #eee;
+            border: 1px solid #e0e0e0;
+        }
+
+        .op-preview-tile img,
+        .op-preview-tile video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .op-preview-video-icon,
+        .op-preview-play {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.35);
+            font-size: 20px;
+            pointer-events: none;
+        }
+
+        .op-preview-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.65);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            z-index: 2;
+        }
+
+        .op-preview-remove:hover {
+            background: #dc3545;
+        }
+
+        .op-preview-empty {
+            grid-column: 1 / -1;
+            font-size: 13px;
+            color: #999;
+            padding: 4px 0;
+        }
+
+        .op-advanced-details {
+            margin-top: 12px;
+        }
+
+        .op-advanced-details summary {
+            cursor: pointer;
+            font-size: 13px;
+            color: #906e49;
+            font-weight: 600;
+        }
+
+        .op-advanced-details textarea {
+            margin-top: 10px;
+        }
+
+        @media (max-width: 576px) {
+            .admin-modal-card {
+                padding: 20px !important;
+                max-height: 85vh !important;
+            }
+            .admin-modal-actions {
+                flex-direction: column !important;
+                gap: 10px !important;
+            }
+            .admin-modal-actions button {
+                width: 100% !important;
+            }
+            .op-form-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+    </style>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
@@ -13,8 +169,8 @@
 
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 10px;">
         <div>
-            <h1 class="admin-page-title" style="margin-bottom: 2px;">Ongoing Projects</h1>
-            <p class="admin-page-subtitle" style="margin-bottom: 0;">Manage active site projects, photos, and videos.</p>
+            <h1 class="admin-page-title" style="margin-bottom: 2px;">Our Projects</h1>
+            <p class="admin-page-subtitle" style="margin-bottom: 0;">Manage site projects, photos, and videos.</p>
         </div>
         <button class="admin-btn admin-btn-accent" onclick="openAddModal()">
             <i class="fa-solid fa-plus"></i> Add Project
@@ -25,8 +181,14 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;">
             {% for project in projects %}
                 <div class="admin-panel" style="padding: 20px; border-top: 4px solid var(--admin-accent);">
-                    <div style="height: 200px; border-radius: 10px; overflow: hidden; background: #f4f4f4; margin-bottom: 15px; background-image: url('{{ project.featured_image or project.photos[0] if project.photos else '' }}'); background-size: cover; background-position: center;">
-                        {% if not project.featured_image and not project.photos %}
+                    {% set display_image = '' %}
+                    {% if project.featured_image %}
+                        {% set display_image = project.featured_image %}
+                    {% elif project.get_photo_urls() %}
+                        {% set display_image = project.get_photo_urls()[0] %}
+                    {% endif %}
+                    <div style="width: 100%; height: 200px; border-radius: 10px; overflow: hidden; background: #f4f4f4; margin-bottom: 15px; background-image: url('{{ display_image }}'); background-size: cover; background-position: center;">
+                        {% if not display_image %}
                             <div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #999; font-size: 28px;">
                                 <i class="fa-solid fa-image"></i>
                             </div>
@@ -42,6 +204,7 @@
                         <div><strong>Location:</strong> {{ project.location }}</div>
                         <div><strong>Status:</strong> {{ project.status or 'In Progress' }}</div>
                         <div><strong>Position:</strong> {{ project.position }}</div>
+                        <div><strong>Media:</strong> {{ project.get_photo_urls()|length }} photo(s), {{ project.get_video_urls()|length }} video(s)</div>
                     </div>
 
                     {% if project.description %}
@@ -84,37 +247,37 @@
         </div>
     {% endif %}
 
-    <div id="projectModal" class="gallery-cat-modal" style="display: none;">
+    <div id="projectModal" class="gallery-cat-modal">
         <div class="admin-login-card admin-modal-card" style="width: 100%; max-width: 720px; position: relative; padding: 30px; max-height: 90vh; overflow-y: auto; box-sizing: border-box; background: #fff; text-align: left;">
             <button type="button" onclick="closeAllModals()" style="position: absolute; right: 20px; top: 20px; background: transparent; border: none; font-size: 24px; cursor: pointer; color: var(--admin-text);"><i class="ri-close-line"></i></button>
             <h2 class="admin-page-title" id="projectModalTitle" style="margin-bottom: 20px; font-size: 22px;">Add Project</h2>
 
             <form id="projectForm" method="POST" enctype="multipart/form-data">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Project Title *</label>
-                        <input type="text" name="title" id="projectTitle" required style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px;">
+                <div class="op-form-grid">
+                    <div class="op-field">
+                        <label>Project Title *</label>
+                        <input type="text" name="title" id="projectTitle" required>
                     </div>
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Site Location *</label>
-                        <input type="text" name="location" id="projectLocation" required style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px;">
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Status / Phase</label>
-                        <input type="text" name="status" id="projectStatus" placeholder="Foundation stage / Interior fit-out" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px;">
-                    </div>
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Position</label>
-                        <input type="number" name="position" id="projectPosition" value="0" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px;">
+                    <div class="op-field">
+                        <label>Site Location *</label>
+                        <input type="text" name="location" id="projectLocation" required>
                     </div>
                 </div>
 
-                <div style="margin-bottom: 18px;">
-                    <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Description / Notes</label>
-                    <textarea name="description" id="projectDescription" rows="4" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px; resize: vertical;"></textarea>
+                <div class="op-form-grid">
+                    <div class="op-field">
+                        <label>Status / Phase</label>
+                        <input type="text" name="status" id="projectStatus" placeholder="Foundation stage / Interior fit-out">
+                    </div>
+                    <div class="op-field">
+                        <label>Position</label>
+                        <input type="number" name="position" id="projectPosition" value="0">
+                    </div>
+                </div>
+
+                <div class="op-field" style="margin-bottom: 18px;">
+                    <label>Description / Notes</label>
+                    <textarea name="description" id="projectDescription" rows="4" style="resize: vertical;"></textarea>
                 </div>
 
                 <div style="margin-bottom: 18px; background: #fdfbf7; padding: 14px 16px; border-radius: 8px; border: 1px solid #e8dec8;">
@@ -124,34 +287,32 @@
                     </label>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Photos (multiple)</label>
-                        <input type="file" name="photos" id="projectPhotos" accept="image/*" multiple style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; background:#fff;">
-                        <div style="font-size:12px; color:#666; margin-top:6px;">Upload one or more photos. You can also paste URLs below.</div>
-                    </div>
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Videos (multiple)</label>
-                        <input type="file" name="videos" id="projectVideos" accept="video/*" multiple style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; background:#fff;">
-                        <div style="font-size:12px; color:#666; margin-top:6px;">MP4/WebM uploads or URLs below.</div>
-                    </div>
+                <div class="op-media-block">
+                    <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Photos</label>
+                    <input type="file" name="photos" id="projectPhotos" accept="image/*" multiple style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; background:#fff;">
+                    <div class="op-media-hint">Select one or more photos. Selected photos preview below — click the × to remove one before saving.</div>
+                    <div id="photoPreviewGrid" class="op-preview-grid"></div>
+                    <details class="op-advanced-details">
+                        <summary>Or paste photo URLs directly</summary>
+                        <textarea name="photo_urls" id="projectPhotoUrls" rows="2" placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg"></textarea>
+                    </details>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Photo URLs</label>
-                        <textarea name="photo_urls" id="projectPhotoUrls" rows="3" placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px; resize:vertical;"></textarea>
-                    </div>
-                    <div>
-                        <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Video URLs or embeds</label>
-                        <textarea name="video_urls" id="projectVideoUrls" rows="3" placeholder="https://youtube.com/watch?v=... or https://player.vimeo.com/video/... or https://example.com/video.mp4" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px; resize:vertical;"></textarea>
-                    </div>
+                <div class="op-media-block">
+                    <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Videos</label>
+                    <input type="file" name="videos" id="projectVideos" accept="video/*" multiple style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; background:#fff;">
+                    <div class="op-media-hint">MP4/WebM uploads preview below — click the × to remove one before saving.</div>
+                    <div id="videoPreviewGrid" class="op-preview-grid"></div>
+                    <details class="op-advanced-details">
+                        <summary>Or paste video URLs / embeds directly</summary>
+                        <textarea name="video_urls" id="projectVideoUrls" rows="2" placeholder="https://youtube.com/watch?v=... or https://example.com/video.mp4"></textarea>
+                    </details>
                 </div>
 
-                <div style="margin-bottom: 18px;">
-                    <label style="display:block; margin-bottom:8px; font-weight:600; color:#444; font-size:14px;">Featured image URL (optional)</label>
-                    <input type="url" name="featured_image" id="projectFeaturedImage" placeholder="Leave blank to use the first photo" style="width:100%; box-sizing:border-box; padding:12px 15px; border:1px solid #ddd; border-radius:8px;">
-                </div>
+                <input type="hidden" name="featured_image" id="projectFeaturedImage">
+
+                <input type="hidden" name="clear_photos" value="1">
+                <input type="hidden" name="clear_videos" value="1">
 
                 <div class="admin-modal-actions" style="display:flex; gap:15px; margin-top:25px;">
                     <button type="button" onclick="closeAllModals()" style="flex:1; padding:12px; border:1px solid #ddd; background:white; border-radius:8px; font-weight:600; color:#555; cursor:pointer;">Cancel</button>
@@ -161,7 +322,7 @@
         </div>
     </div>
 
-    <div id="deleteModal" class="gallery-cat-modal" style="display: none;">
+    <div id="deleteModal" class="gallery-cat-modal">
         <div class="admin-login-card admin-modal-card" style="width:100%; max-width:420px; background:#fff; padding:30px; box-sizing:border-box; text-align:center;">
             <button type="button" onclick="closeAllModals()" style="position:absolute; right:20px; top:20px; background:transparent; border:none; font-size:24px; cursor:pointer; color: var(--admin-text);"><i class="ri-close-line"></i></button>
             <div style="font-size:48px; color:#dc3545; margin-bottom:15px;"><i class="ri-error-warning-line"></i></div>
@@ -180,11 +341,182 @@
         const projectModal = document.getElementById('projectModal');
         const deleteModal = document.getElementById('deleteModal');
 
+        function splitList(value) {
+            return (value || '').split(/[\n,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        }
+
+        function isEmbedVideoUrl(url) {
+            return /youtube\.com|youtu\.be|vimeo\.com/i.test(url);
+        }
+
+        function createMediaState(inputId, gridId, textareaId, type) {
+            return {
+                type: type,
+                input: document.getElementById(inputId),
+                grid: document.getElementById(gridId),
+                textarea: document.getElementById(textareaId),
+                existing: [],
+                objectUrls: []
+            };
+        }
+
+        const photoState = createMediaState('projectPhotos', 'photoPreviewGrid', 'projectPhotoUrls', 'image');
+        const videoState = createMediaState('projectVideos', 'videoPreviewGrid', 'projectVideoUrls', 'video');
+
+        function makeTile(innerHtml, onRemove, onSetFeatured, isFeatured) {
+            const tile = document.createElement('div');
+            tile.className = 'op-preview-tile';
+            if (isFeatured) {
+                tile.style.border = '2px solid #cca471';
+            }
+            tile.innerHTML = innerHtml;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'op-preview-remove';
+            btn.setAttribute('aria-label', 'Remove');
+            btn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            btn.addEventListener('click', onRemove);
+            tile.appendChild(btn);
+
+            if (onSetFeatured) {
+                const starBtn = document.createElement('button');
+                starBtn.type = 'button';
+                starBtn.style.position = 'absolute';
+                starBtn.style.left = '4px';
+                starBtn.style.top = '4px';
+                starBtn.style.width = '22px';
+                starBtn.style.height = '22px';
+                starBtn.style.borderRadius = '50%';
+                starBtn.style.background = isFeatured ? '#cca471' : 'rgba(0, 0, 0, 0.65)';
+                starBtn.style.color = '#fff';
+                starBtn.style.border = 'none';
+                starBtn.style.cursor = 'pointer';
+                starBtn.style.display = 'flex';
+                starBtn.style.alignItems = 'center';
+                starBtn.style.justifyContent = 'center';
+                starBtn.style.fontSize = '11px';
+                starBtn.style.zIndex = '2';
+                starBtn.innerHTML = isFeatured ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-regular fa-star"></i>';
+                starBtn.title = isFeatured ? 'Featured Image' : 'Set as Featured';
+                starBtn.addEventListener('click', onSetFeatured);
+                tile.appendChild(starBtn);
+            }
+
+            return tile;
+        }
+
+        function removeFileAt(inputEl, index) {
+            const dt = new DataTransfer();
+            Array.from(inputEl.files).forEach(function (file, i) {
+                if (i !== index) dt.items.add(file);
+            });
+            inputEl.files = dt.files;
+        }
+
+        function syncTextarea(state) {
+            state.textarea.value = state.existing.join(',');
+        }
+
+        function renderState(state) {
+            state.objectUrls.forEach(function (url) { URL.revokeObjectURL(url); });
+            state.objectUrls = [];
+            state.grid.innerHTML = '';
+
+            const currentFeatured = document.getElementById('projectFeaturedImage') ? document.getElementById('projectFeaturedImage').value : '';
+
+            state.existing.forEach(function (url, idx) {
+                let inner;
+                let onSetFeatured = null;
+                let isFeatured = false;
+
+                if (state.type === 'video') {
+                    inner = isEmbedVideoUrl(url)
+                        ? '<div class="op-preview-video-icon"><i class="fa-solid fa-video"></i></div>'
+                        : '<video src="' + url + '" muted preload="metadata"></video><div class="op-preview-play"><i class="fa-solid fa-play"></i></div>';
+                } else {
+                    inner = '<img src="' + url + '" alt="">';
+                    isFeatured = (url === currentFeatured);
+                    onSetFeatured = function () {
+                        document.getElementById('projectFeaturedImage').value = url;
+                        renderState(photoState);
+                    };
+                }
+                const tile = makeTile(inner, function () {
+                    state.existing.splice(idx, 1);
+                    syncTextarea(state);
+                    renderState(state);
+                }, onSetFeatured, isFeatured);
+                state.grid.appendChild(tile);
+            });
+
+            const files = Array.from(state.input.files || []);
+            files.forEach(function (file, idx) {
+                const url = URL.createObjectURL(file);
+                state.objectUrls.push(url);
+                let inner;
+                let onSetFeatured = null;
+                let isFeatured = false;
+
+                if (state.type === 'video') {
+                    inner = '<video src="' + url + '" muted preload="metadata"></video><div class="op-preview-play"><i class="fa-solid fa-play"></i></div>';
+                } else {
+                    inner = '<img src="' + url + '" alt="">';
+                    isFeatured = (file.name === currentFeatured);
+                    onSetFeatured = function () {
+                        document.getElementById('projectFeaturedImage').value = file.name;
+                        renderState(photoState);
+                    };
+                }
+                const tile = makeTile(inner, function () {
+                    removeFileAt(state.input, idx);
+                    renderState(state);
+                }, onSetFeatured, isFeatured);
+                state.grid.appendChild(tile);
+            });
+
+            if (!state.existing.length && !files.length) {
+                const empty = document.createElement('div');
+                empty.className = 'op-preview-empty';
+                empty.textContent = 'No ' + (state.type === 'video' ? 'videos' : 'photos') + ' selected yet.';
+                state.grid.appendChild(empty);
+            }
+        }
+
+        function resetMediaState(state) {
+            state.existing = [];
+            state.input.value = '';
+            state.textarea.value = '';
+            renderState(state);
+        }
+
+        function loadExistingMedia(state, rawValue) {
+            state.existing = splitList(rawValue);
+            state.input.value = '';
+            syncTextarea(state);
+            renderState(state);
+        }
+
+        photoState.input.addEventListener('change', function () { renderState(photoState); });
+        videoState.input.addEventListener('change', function () { renderState(videoState); });
+
+        photoState.textarea.addEventListener('input', function () {
+            photoState.existing = splitList(photoState.textarea.value);
+            renderState(photoState);
+        });
+        videoState.textarea.addEventListener('input', function () {
+            videoState.existing = splitList(videoState.textarea.value);
+            renderState(videoState);
+        });
+
         function openAddModal() {
             document.getElementById('projectForm').action = '{{ url_for("admin_add_ongoing_project") }}';
             document.getElementById('projectModalTitle').textContent = 'Add Project';
             document.getElementById('projectForm').reset();
             document.getElementById('projectPosition').value = '0';
+            document.getElementById('projectFeaturedImage').value = '';
+            resetMediaState(photoState);
+            resetMediaState(videoState);
             projectModal.style.display = 'flex';
             document.body.style.overflow = 'hidden';
         }
@@ -198,10 +530,11 @@
             document.getElementById('projectStatus').value = button.getAttribute('data-status') || '';
             document.getElementById('projectDescription').value = button.getAttribute('data-description') || '';
             document.getElementById('projectPosition').value = button.getAttribute('data-position') || '0';
-            document.getElementById('projectFeaturedImage').value = button.getAttribute('data-featured-image') || '';
-            document.getElementById('projectPhotoUrls').value = button.getAttribute('data-photo-urls') || '';
-            document.getElementById('projectVideoUrls').value = button.getAttribute('data-video-urls') || '';
             document.getElementById('projectFeatured').checked = button.getAttribute('data-is-featured') === 'true';
+            document.getElementById('projectFeaturedImage').value = button.getAttribute('data-featured-image') || '';
+
+            loadExistingMedia(photoState, button.getAttribute('data-photo-urls') || '');
+            loadExistingMedia(videoState, button.getAttribute('data-video-urls') || '');
 
             projectModal.style.display = 'flex';
             document.body.style.overflow = 'hidden';

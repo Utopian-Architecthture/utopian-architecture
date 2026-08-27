@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, flash, abort, session, Response, send_file
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.exc import IntegrityError
 from dotenv import load_dotenv
 from jinja2 import TemplateNotFound
 from functools import wraps
@@ -12,7 +13,7 @@ from werkzeug.utils import secure_filename
 
 # Import custom configuration and helpers
 from config import Config
-from helpers import upload_image_to_cloudinary, delete_image_from_cloudinary, allowed_file, format_product_description, upload_pdf_to_cloudinary
+from helpers import upload_image_to_cloudinary, upload_video_to_cloudinary, delete_image_from_cloudinary, allowed_file, format_product_description, upload_pdf_to_cloudinary
 
 # Load environment variables from .env
 load_dotenv()
@@ -878,8 +879,21 @@ def home():
             {"slug": "sofaset", "name": "CUSTOM<br>FURNITURE", "image_url": "img/gallery/sofaset/sofa-set.webp", "icon_class": "img/gallery_icons/6.png"},
         ]
     collection_items = GalleryImage.query.order_by(GalleryImage.created_at.desc()).limit(8).all()
-    
-    return render_template('pages/index.html', sliders=sliders, catalog_products=catalog_products, unique_categories=unique_categories, home_categories=home_categories, home_categories_pagination=home_categories_pagination, portfolio_categories=portfolio_categories, collection_items=collection_items)
+
+    # Featured Projects on the home page — admin picks these via the "Feature this
+    # project" checkbox on /admin/ongoing-projects.
+    featured_ongoing_projects = OngoingProject.query.filter_by(is_featured=True).order_by(OngoingProject.position.asc(), OngoingProject.created_at.desc()).all()
+    featured_ongoing_projects = [
+        {
+            'title': project.title,
+            'location': project.location,
+            'featured_image': project.featured_image or (project.get_photo_urls()[0] if project.get_photo_urls() else ''),
+            'detail_url': url_for('project_detail', project_id=project.id, slug=_slugify(project.title)),
+        }
+        for project in featured_ongoing_projects
+    ]
+
+    return render_template('pages/index.html', sliders=sliders, catalog_products=catalog_products, unique_categories=unique_categories, home_categories=home_categories, home_categories_pagination=home_categories_pagination, portfolio_categories=portfolio_categories, collection_items=collection_items, featured_ongoing_projects=featured_ongoing_projects)
 
 @app.route('/about')
 def about():
@@ -1046,6 +1060,7 @@ def projects():
             'photos': project.get_photo_urls(),
             'videos': project.get_video_urls(),
             'is_featured': project.is_featured,
+            'detail_url': url_for('project_detail', project_id=project.id, slug=_slugify(project.title)),
         }
         for project in ongoing_projects
     ]
@@ -1076,45 +1091,34 @@ def projects():
         })
         
     db_cats = PortfolioCategory.query.order_by(PortfolioCategory.position).all()
-    if db_cats:
-        # Keep blank icons blank for custom categories. Only repair legacy built-ins when
-        # they were previously using an invalid placeholder, but do not assign defaults to
-        # newly-added categories that intentionally leave the icon unset.
-        invalid_icon_values = {'fa-image', 'img/gallery_icons/default_icons.png', '/static/img/gallery_icons/default_icons.png'}
-        if any((c.icon_class in invalid_icon_values or not c.icon_class or not ('/' in c.icon_class or '.' in c.icon_class)) and bool(c.slug) for c in db_cats):
-            for c in db_cats:
-                slug_key = c.slug.lower() if c.slug else ''
-                if not c.icon_class or c.icon_class in invalid_icon_values:
-                    if slug_key in {'residential', 'commercial', 'living-room', 'kitchen', 'bedroom', 'sofaset', 'other', 'cafe', 'hotel', 'restaurant', 'office', 'retail'}:
-                        c.icon_class = {
-                            'residential': 'img/gallery_icons/1.png',
-                            'commercial': 'img/gallery_icons/2.png',
-                            'living-room': 'img/gallery_icons/3.png',
-                            'kitchen': 'img/gallery_icons/4.png',
-                            'bedroom': 'img/gallery_icons/5.png',
-                            'sofaset': 'img/gallery_icons/6.png',
-                            'other': 'img/gallery_icons/7.png',
-                            'cafe': 'img/gallery_icons/8.png',
-                            'hotel': 'img/gallery_icons/9.png',
-                            'restaurant': 'img/gallery_icons/10.png',
-                            'office': 'img/gallery_icons/11.png',
-                            'retail': 'img/gallery_icons/12.png',
-                        }.get(slug_key)
-                    else:
-                        c.icon_class = ''
-            try:
-                db.session.commit()
-            except:
-                db.session.rollback()
-
     portfolio_categories = [c for c in db_cats if getattr(c, 'show_on_projects', True)]
 
     return render_template('pages/projects.html', portfolio_categories=portfolio_categories, gallery_items=gallery_items, current_category=current_category, ongoing_projects=ongoing_projects)
+
+
+@app.route('/projects/<int:project_id>/<slug>')
+def project_detail(project_id, slug):
+    """Renders a single ongoing project's dedicated gallery page."""
+    project = OngoingProject.query.get_or_404(project_id)
+    canonical_slug = _slugify(project.title)
+    if slug != canonical_slug:
+        return redirect(url_for('project_detail', project_id=project.id, slug=canonical_slug), code=301)
+
+    photos = project.get_photo_urls()
+    videos = project.get_video_urls()
+    media = (
+        [{'type': 'image', 'url': url} for url in photos]
+        + [{'type': 'video', 'url': url} for url in videos]
+    )
+
+    return render_template('pages/project_detail.html', project=project, media=media)
+
 
 @app.route('/collection')
 def portfolio():
     """Renders the Portfolio Page."""
     current_category = request.args.get('category')
+    current_category_slug = (current_category or '').strip().lower().replace(' ', '-')
     images = GalleryImage.query.order_by(GalleryImage.created_at.desc()).all()
     ongoing_projects = OngoingProject.query.order_by(OngoingProject.position.asc(), OngoingProject.created_at.desc()).all()
     ongoing_projects = [
@@ -1160,35 +1164,6 @@ def portfolio():
         
     db_cats = PortfolioCategory.query.order_by(PortfolioCategory.position).all()
     if db_cats:
-        invalid_icon_values = {'fa-image', 'img/gallery_icons/default_icons.png', '/static/img/gallery_icons/default_icons.png'}
-        if any((c.icon_class in invalid_icon_values or not c.icon_class or not ('/' in c.icon_class or '.' in c.icon_class)) and bool(c.slug) for c in db_cats):
-            icon_mapping = {
-                'residential': 'img/gallery_icons/1.png',
-                'commercial': 'img/gallery_icons/2.png',
-                'living-room': 'img/gallery_icons/3.png',
-                'kitchen': 'img/gallery_icons/4.png',
-                'bedroom': 'img/gallery_icons/5.png',
-                'sofaset': 'img/gallery_icons/6.png',
-                'other': 'img/gallery_icons/7.png',
-                'cafe': 'img/gallery_icons/8.png',
-                'hotel': 'img/gallery_icons/9.png',
-                'restaurant': 'img/gallery_icons/10.png',
-                'office': 'img/gallery_icons/11.png',
-                'retail': 'img/gallery_icons/12.png',
-                'bar': 'img/gallery_icons/13.png',
-                'outdoor': 'img/gallery_icons/14.png'
-            }
-            for c in db_cats:
-                slug_key = (c.slug or '').lower()
-                if not c.icon_class or c.icon_class in invalid_icon_values:
-                    if slug_key in icon_mapping:
-                        c.icon_class = icon_mapping[slug_key]
-                    elif c.slug:
-                        c.icon_class = ''
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
         portfolio_categories = db_cats
     else:
         portfolio_categories = [
@@ -1208,7 +1183,7 @@ def portfolio():
             {"slug": "outdoor", "name": "OUTDOOR &<br>TERRACE SPACES", "image_url": "img/gallery/living_room/lr1.webp", "icon_class": "img/gallery_icons/14.png"}
         ]
         
-    return render_template('pages/portfolio.html', gallery_items=gallery_items, current_category=current_category, portfolio_categories=portfolio_categories, ongoing_projects=ongoing_projects)
+    return render_template('pages/portfolio.html', gallery_items=gallery_items, current_category=current_category, current_category_slug=current_category_slug, portfolio_categories=portfolio_categories, ongoing_projects=ongoing_projects)
 
 @app.route('/shop')
 def shop():
@@ -1530,6 +1505,11 @@ def _split_text_list(raw_value):
     return [item.strip() for item in re.split(r'[\n,]+', raw_value) if item.strip()]
 
 
+def _slugify(value):
+    value = re.sub(r'[^\w\s-]', '', (value or '').strip().lower())
+    return re.sub(r'[\s_-]+', '-', value).strip('-') or 'project'
+
+
 def _save_local_upload(file, folder_name):
     if not file or not file.filename:
         return None
@@ -1575,15 +1555,15 @@ def admin_add_ongoing_project():
 
     photo_files = request.files.getlist('photos')
     photo_urls = _split_text_list(request.form.get('photo_urls'))
+    uploaded_mapping = {}
     for file in photo_files:
         if file and file.filename:
             saved_url = upload_image_to_cloudinary(file, folder_name='ongoing_projects')
+            if not saved_url:
+                saved_url = _save_local_upload(file, 'ongoing_projects')
             if saved_url:
                 photo_urls.append(saved_url)
-            else:
-                local_url = _save_local_upload(file, 'ongoing_projects')
-                if local_url:
-                    photo_urls.append(local_url)
+                uploaded_mapping[file.filename] = saved_url
 
     video_files = request.files.getlist('videos')
     video_urls = _split_text_list(request.form.get('video_urls'))
@@ -1593,7 +1573,11 @@ def admin_add_ongoing_project():
             if saved_url:
                 video_urls.append(saved_url)
 
-    featured_image = (request.form.get('featured_image') or '').strip() or (photo_urls[0] if photo_urls else '')
+    featured_image = (request.form.get('featured_image') or '').strip()
+    if featured_image in uploaded_mapping:
+        featured_image = uploaded_mapping[featured_image]
+    elif not featured_image:
+        featured_image = (photo_urls[0] if photo_urls else '')
 
     project = OngoingProject(
         title=title,
@@ -1629,15 +1613,15 @@ def admin_edit_ongoing_project(id):
 
     photo_files = request.files.getlist('photos')
     photo_urls = _split_text_list(request.form.get('photo_urls'))
+    uploaded_mapping = {}
     for file in photo_files:
         if file and file.filename:
             saved_url = upload_image_to_cloudinary(file, folder_name='ongoing_projects')
+            if not saved_url:
+                saved_url = _save_local_upload(file, 'ongoing_projects')
             if saved_url:
                 photo_urls.append(saved_url)
-            else:
-                local_url = _save_local_upload(file, 'ongoing_projects')
-                if local_url:
-                    photo_urls.append(local_url)
+                uploaded_mapping[file.filename] = saved_url
     if photo_urls:
         project.photo_urls = ','.join(photo_urls)
     elif 'clear_photos' in request.form:
@@ -1656,7 +1640,9 @@ def admin_edit_ongoing_project(id):
         project.video_urls = ''
 
     featured_image = (request.form.get('featured_image') or '').strip()
-    if featured_image:
+    if featured_image in uploaded_mapping:
+        project.featured_image = uploaded_mapping[featured_image]
+    elif featured_image:
         project.featured_image = featured_image
     elif project.photo_urls:
         project.featured_image = _split_text_list(project.photo_urls)[0]
@@ -1985,7 +1971,7 @@ def admin_gallery():
 @app.route('/admin/gallery/add', methods=['POST'])
 @login_required
 def admin_add_gallery():
-    """Endpoint for adding a new gallery media item."""
+    """Endpoint for adding one or more gallery media items to a category in one go."""
     category = request.form.get('category')
     custom_cat_name = None
     if category == 'other':
@@ -1995,47 +1981,41 @@ def admin_add_gallery():
             category = custom_cat_name.lower().replace(' ', '-')
 
     alt_text = request.form.get('alt_text')
-    video_url = (request.form.get('video_url') or '').strip()
 
     if not category:
         flash("Please select or enter a category.", "danger")
         return redirect(url_for('admin_gallery'))
 
-    image_file = request.files.get('image')
-    video_file = request.files.get('video')
+    new_items = []
 
-    image_url = ''
-    if image_file and image_file.filename:
-        image_url = upload_image_to_cloudinary(image_file, folder_name="gallery") or _save_local_upload(image_file, 'gallery')
-        if not image_url:
-            flash("Invalid image file format or upload failed.", "danger")
-            return redirect(url_for('admin_gallery'))
+    for photo_file in request.files.getlist('photos'):
+        if not photo_file or not photo_file.filename:
+            continue
+        image_url = upload_image_to_cloudinary(photo_file, folder_name="gallery") or _save_local_upload(photo_file, 'gallery')
+        if image_url:
+            new_items.append(GalleryImage(category=category, image_url=image_url, alt_text=alt_text))
 
-    saved_video_url = ''
-    if video_file and video_file.filename:
-        saved_video_url = _save_local_upload(video_file, 'gallery_videos')
-        if not saved_video_url:
-            flash("Invalid video file format or upload failed.", "danger")
-            return redirect(url_for('admin_gallery'))
+    for video_file in request.files.getlist('videos'):
+        if not video_file or not video_file.filename:
+            continue
+        saved_video_url = upload_video_to_cloudinary(video_file, folder_name="gallery_videos") or _save_local_upload(video_file, 'gallery_videos')
+        if saved_video_url:
+            new_items.append(GalleryImage(category=category, video_url=saved_video_url, alt_text=alt_text))
 
-    if not image_url and not video_url and not saved_video_url:
-        flash("Please upload an image or video or add a video URL.", "danger")
+    if not new_items:
+        flash("Please add at least one photo or video.", "danger")
         return redirect(url_for('admin_gallery'))
 
     try:
-        new_img = GalleryImage(
-            category=category,
-            image_url=image_url or None,
-            video_url=saved_video_url or video_url or None,
-            alt_text=alt_text
-        )
-        db.session.add(new_img)
+        for item in new_items:
+            db.session.add(item)
         if not PortfolioCategory.query.filter_by(slug=category).first():
             cat_display = custom_cat_name.upper() if custom_cat_name else category.replace('-', ' ').upper()
-            new_cat = PortfolioCategory(name=cat_display, slug=category, image_url=image_url or (saved_video_url or video_url or ''))
+            first_media = next((i.image_url or i.video_url for i in new_items if (i.image_url or i.video_url)), '')
+            new_cat = PortfolioCategory(name=cat_display, slug=category, image_url=first_media)
             db.session.add(new_cat)
         db.session.commit()
-        flash("Gallery media added successfully.", "success")
+        flash(f"Added {len(new_items)} media item(s) successfully.", "success")
     except Exception as e:
         db.session.rollback()
         app.logger.error(f"Error adding gallery media: {e}")
@@ -2058,7 +2038,6 @@ def admin_edit_gallery(id):
         img.category = category
 
     img.alt_text = request.form.get('alt_text')
-    img.video_url = (request.form.get('video_url') or '').strip() or (img.video_url if 'video_url' not in request.form else '')
 
     image_file = request.files.get('image')
     if image_file and image_file.filename:
@@ -2071,14 +2050,12 @@ def admin_edit_gallery(id):
 
     video_file = request.files.get('video')
     if video_file and video_file.filename:
-        saved_video_url = _save_local_upload(video_file, 'gallery_videos')
+        saved_video_url = upload_video_to_cloudinary(video_file, folder_name="gallery_videos") or _save_local_upload(video_file, 'gallery_videos')
         if saved_video_url:
             img.video_url = saved_video_url
         else:
             flash("Invalid video file format or upload failed.", "danger")
             return redirect(url_for('admin_gallery'))
-    elif 'video_url' in request.form and request.form.get('video_url', '').strip() == '' and 'clear_video' in request.form:
-        img.video_url = ''
 
     if not img.image_url and not img.video_url:
         flash("Gallery item must include at least one image or video.", "danger")
@@ -2257,54 +2234,11 @@ def admin_portfolio_categories():
     return render_template('admin/portfolio_categories.html', categories=categories)
 
 
-def _parse_portfolio_media_entries(request_obj, existing_media=None):
-    media_entries = []
-    if existing_media:
-        media_entries = [PortfolioCategory.normalize_media_item(item) for item in existing_media if PortfolioCategory.normalize_media_item(item)]
+def _upload_portfolio_icon(icon_file):
+    if icon_file and icon_file.filename:
+        return upload_image_to_cloudinary(icon_file, folder="portfolio_category_icons") or _save_local_upload(icon_file, 'portfolio_category_icons')
+    return None
 
-    def append_url(url_value, source_type=None):
-        if not url_value:
-            return
-        url = url_value.strip()
-        if not url:
-            return
-        item = {'type': source_type or ('video' if PortfolioCategory._looks_like_video(url) else 'image'), 'url': url}
-        if item['url'] not in {entry['url'] for entry in media_entries}:
-            media_entries.append(item)
-
-    image_file = request_obj.files.get('image')
-    if image_file and image_file.filename != '':
-        image_url = upload_image_to_cloudinary(image_file, folder="portfolio_categories") or _save_local_upload(image_file, 'portfolio_categories')
-        if image_url:
-            append_url(image_url, 'image')
-
-    video_file = request_obj.files.get('video')
-    if video_file and video_file.filename != '':
-        saved_video_url = _save_local_upload(video_file, 'portfolio_category_videos')
-        if saved_video_url:
-            append_url(saved_video_url, 'video')
-
-    for media_file in request_obj.files.getlist('media_files'):
-        if not media_file or not getattr(media_file, 'filename', ''):
-            continue
-        media_filename = getattr(media_file, 'filename', '') or ''
-        if not media_filename:
-            continue
-        if media_filename.lower().endswith(('.mp4', '.mov', '.webm', '.m4v', '.avi', '.mkv', '.ogg')):
-            uploaded = _save_local_upload(media_file, 'portfolio_category_videos')
-            append_url(uploaded, 'video')
-        else:
-            uploaded = upload_image_to_cloudinary(media_file, folder="portfolio_categories") or _save_local_upload(media_file, 'portfolio_categories')
-            append_url(uploaded, 'image')
-
-    for raw_url in request_obj.form.getlist('media_urls'):
-        append_url(raw_url)
-
-    legacy_url = (request_obj.form.get('video_url') or '').strip()
-    if legacy_url:
-        append_url(legacy_url, 'video')
-
-    return media_entries
 
 @app.route('/admin/portfolio-categories/add', methods=['POST'])
 @login_required
@@ -2317,44 +2251,35 @@ def add_portfolio_category():
         flash('Name and slug are required.', 'danger')
         return redirect(url_for('admin_portfolio_categories'))
 
-    # Icon inputs: file, url, or css class (priority: uploaded file -> icon_url -> css class)
-    icon_file = request.files.get('icon')
-    icon_url_field = (request.form.get('icon_url') or '').strip()
-    icon_class_field = (request.form.get('icon_class') or '').strip()
-
-    media_entries = _parse_portfolio_media_entries(request)
-    image_url = next((item['url'] for item in media_entries if item['type'] == 'image'), '')
-    video_url = next((item['url'] for item in media_entries if item['type'] == 'video'), '')
-
-    if not image_url and not video_url:
-        flash('Please upload a background image or video, or provide a media URL.', 'danger')
+    if PortfolioCategory.query.filter_by(slug=slug).first():
+        flash(f'A category with the slug "{slug}" already exists. Please use a different slug.', 'danger')
         return redirect(url_for('admin_portfolio_categories'))
 
-    # Determine stored icon value
-    icon_value = ''
-    if icon_file and icon_file.filename != '':
-        uploaded_icon = upload_image_to_cloudinary(icon_file, folder="portfolio_category_icons") or _save_local_upload(icon_file, 'portfolio_category_icons')
-        if uploaded_icon:
-            icon_value = uploaded_icon
-    elif icon_url_field:
-        icon_value = icon_url_field
-    elif icon_class_field:
-        icon_value = icon_class_field
+    image_file = request.files.get('image')
+    image_url = ''
+    if image_file and image_file.filename:
+        image_url = upload_image_to_cloudinary(image_file, folder="portfolio_categories") or _save_local_upload(image_file, 'portfolio_categories')
 
-    show_on_projects = ('show_on_projects' in request.form)
+    if not image_url:
+        flash('Please upload a background image for the category.', 'danger')
+        return redirect(url_for('admin_portfolio_categories'))
+
+    icon_value = _upload_portfolio_icon(request.files.get('icon')) or ''
 
     cat = PortfolioCategory(
         name=name,
         slug=slug,
         icon_class=icon_value,
-        image_url=image_url or '',
-        video_url=video_url or '',
-        media_items=json.dumps(media_entries) if media_entries else None,
-        position=position,
-        show_on_projects=show_on_projects
+        image_url=image_url,
+        position=position
     )
     db.session.add(cat)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash(f'A category with the slug "{slug}" already exists. Please use a different slug.', 'danger')
+        return redirect(url_for('admin_portfolio_categories'))
     flash('Portfolio category added successfully!', 'success')
     return redirect(url_for('admin_portfolio_categories'))
 
@@ -2365,16 +2290,17 @@ def edit_portfolio_category(id):
     cat.name = (request.form.get('name') or '').strip()
     cat.slug = (request.form.get('slug') or '').strip()
     cat.position = request.form.get('position', 0, type=int)
-    cat.show_on_projects = ('show_on_projects' in request.form)
 
-    # Icon handling: uploaded file / icon_url / css class / remove
-    remove_icon = ('remove_icon' in request.form)
-    icon_file = request.files.get('icon')
-    icon_url_field = (request.form.get('icon_url') or '').strip()
-    icon_class_field = (request.form.get('icon_class') or '').strip()
+    if not cat.name or not cat.slug:
+        flash('Name and slug are required.', 'danger')
+        return redirect(url_for('admin_portfolio_categories'))
 
-    if remove_icon:
-        # delete existing icon if stored locally/cloudinary and clear
+    if PortfolioCategory.query.filter(PortfolioCategory.slug == cat.slug, PortfolioCategory.id != cat.id).first():
+        flash(f'A category with the slug "{cat.slug}" already exists. Please use a different slug.', 'danger')
+        return redirect(url_for('admin_portfolio_categories'))
+
+    # Icon handling: uploaded file, remove, or leave unchanged.
+    if 'remove_icon' in request.form:
         if cat.icon_class:
             try:
                 delete_image_from_cloudinary(cat.icon_class)
@@ -2382,57 +2308,42 @@ def edit_portfolio_category(id):
                 pass
         cat.icon_class = ''
     else:
-        if icon_file and icon_file.filename != '':
-            uploaded_icon = upload_image_to_cloudinary(icon_file, folder="portfolio_category_icons") or _save_local_upload(icon_file, 'portfolio_category_icons')
-            if uploaded_icon:
-                # delete old icon if it looks like a stored file
-                if cat.icon_class:
-                    try:
-                        delete_image_from_cloudinary(cat.icon_class)
-                    except Exception:
-                        pass
-                cat.icon_class = uploaded_icon
-            else:
+        icon_file = request.files.get('icon')
+        if icon_file and icon_file.filename:
+            uploaded_icon = _upload_portfolio_icon(icon_file)
+            if not uploaded_icon:
                 flash('Icon upload failed. Please try a different file.', 'danger')
                 return redirect(url_for('admin_portfolio_categories'))
-        elif icon_url_field:
-            cat.icon_class = icon_url_field
-        elif icon_class_field:
-            cat.icon_class = icon_class_field
+            if cat.icon_class:
+                try:
+                    delete_image_from_cloudinary(cat.icon_class)
+                except Exception:
+                    pass
+            cat.icon_class = uploaded_icon
 
-    # Handle background image update and multi-media entries.
-    media_entries = _parse_portfolio_media_entries(request, cat.get_media_items())
-    image_url = next((item['url'] for item in media_entries if item['type'] == 'image'), '')
-    video_url = next((item['url'] for item in media_entries if item['type'] == 'video'), '')
-
-    if image_url:
+    # Background image: replace when a new file is uploaded, otherwise keep the current one.
+    image_file = request.files.get('image')
+    if image_file and image_file.filename:
+        image_url = upload_image_to_cloudinary(image_file, folder="portfolio_categories") or _save_local_upload(image_file, 'portfolio_categories')
+        if not image_url:
+            flash('Image upload failed. Please try a different file.', 'danger')
+            return redirect(url_for('admin_portfolio_categories'))
         cat.image_url = image_url
-    elif 'clear_media' in request.form:
-        cat.image_url = ''
 
-    if video_url:
-        cat.video_url = video_url
-    elif 'clear_video' in request.form:
-        cat.video_url = ''
-
-    if not image_url and not video_url and not cat.image_url and not cat.video_url:
-        flash('Please keep an image or a video for the category.', 'danger')
+    if not cat.image_url:
+        flash('Please keep a background image for the category.', 'danger')
         return redirect(url_for('admin_portfolio_categories'))
 
-    if media_entries:
-        cat.media_items = json.dumps(media_entries)
-    elif 'clear_media' in request.form:
-        cat.media_items = ''
+    # The multi-media gallery feature was retired; always resolve display media
+    # from image_url/video_url going forward instead of a stale JSON list.
+    cat.media_items = None
 
-    if not cat.name or not cat.slug:
-        flash('Name and slug are required.', 'danger')
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash(f'A category with the slug "{cat.slug}" already exists. Please use a different slug.', 'danger')
         return redirect(url_for('admin_portfolio_categories'))
-
-    if not cat.image_url and not cat.video_url:
-        flash('Please keep either an image or a video for the category background.', 'danger')
-        return redirect(url_for('admin_portfolio_categories'))
-
-    db.session.commit()
     flash('Portfolio category updated successfully!', 'success')
     return redirect(url_for('admin_portfolio_categories'))
 

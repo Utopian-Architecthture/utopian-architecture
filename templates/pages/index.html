@@ -1115,65 +1115,83 @@ endblock %} {% block content %}
 
       <!-- Cards Grid -->
       <div class="row g-4">
-        <!-- Card 1 -->
-        <div class="col-lg-3 col-md-6 col-12">
-          <div class="project-grid-card">
-            <div class="project-card-image">
-              <img src="/static/img/featured/Modern_Villa_Interior.webp" alt="Modern Villa Interior">
-            </div>
-            <div class="project-card-info">
-              <h4 class="project-card-title">
-                <a href="{{ url_for('projects') }}">Modern Villa Interior</a>
-              </h4>
-              <p class="project-card-location">Riyadh</p>
+        {% if featured_ongoing_projects %}
+          {% for project in featured_ongoing_projects %}
+          <div class="col-lg-3 col-md-6 col-12">
+            <div class="project-grid-card">
+              <div class="project-card-image">
+                <img src="{{ project.featured_image or '/static/img/featured/Modern_Villa_Interior.webp' }}" alt="{{ project.title }}">
+              </div>
+              <div class="project-card-info">
+                <h4 class="project-card-title">
+                  <a href="{{ project.detail_url }}">{{ project.title }}</a>
+                </h4>
+                <p class="project-card-location">{{ project.location }}</p>
+              </div>
             </div>
           </div>
-        </div>
+          {% endfor %}
+        {% else %}
+          <!-- Card 1 -->
+          <div class="col-lg-3 col-md-6 col-12">
+            <div class="project-grid-card">
+              <div class="project-card-image">
+                <img src="/static/img/featured/Modern_Villa_Interior.webp" alt="Modern Villa Interior">
+              </div>
+              <div class="project-card-info">
+                <h4 class="project-card-title">
+                  <a href="{{ url_for('projects') }}">Modern Villa Interior</a>
+                </h4>
+                <p class="project-card-location">Riyadh</p>
+              </div>
+            </div>
+          </div>
 
-        <!-- Card 2 -->
-        <div class="col-lg-3 col-md-6 col-12">
-          <div class="project-grid-card">
-            <div class="project-card-image">
-              <img src="/static/img/featured/bed_6.webp" alt="Luxury Living Room">
-            </div>
-            <div class="project-card-info">
-              <h4 class="project-card-title">
-                <a href="{{ url_for('projects') }}">Luxury Living Room</a>
-              </h4>
-              <p class="project-card-location">Jeddah</p>
+          <!-- Card 2 -->
+          <div class="col-lg-3 col-md-6 col-12">
+            <div class="project-grid-card">
+              <div class="project-card-image">
+                <img src="/static/img/featured/bed_6.webp" alt="Luxury Living Room">
+              </div>
+              <div class="project-card-info">
+                <h4 class="project-card-title">
+                  <a href="{{ url_for('projects') }}">Luxury Living Room</a>
+                </h4>
+                <p class="project-card-location">Jeddah</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Card 3 -->
-        <div class="col-lg-3 col-md-6 col-12">
-          <div class="project-grid-card">
-            <div class="project-card-image">
-              <img src="/static/img/featured/conference-room.jpeg" alt="Office Design">
-            </div>
-            <div class="project-card-info">
-              <h4 class="project-card-title">
-                <a href="{{ url_for('projects') }}">Office Design</a>
-              </h4>
-              <p class="project-card-location">KAFD</p>
+          <!-- Card 3 -->
+          <div class="col-lg-3 col-md-6 col-12">
+            <div class="project-grid-card">
+              <div class="project-card-image">
+                <img src="/static/img/featured/conference-room.jpeg" alt="Office Design">
+              </div>
+              <div class="project-card-info">
+                <h4 class="project-card-title">
+                  <a href="{{ url_for('projects') }}">Office Design</a>
+                </h4>
+                <p class="project-card-location">KAFD</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Card 4 -->
-        <div class="col-lg-3 col-md-6 col-12">
-          <div class="project-grid-card">
-            <div class="project-card-image">
-              <img src="/static/img/portfolio/project-1.jpg" alt="Minimalist Apartment">
-            </div>
-            <div class="project-card-info">
-              <h4 class="project-card-title">
-                <a href="{{ url_for('projects') }}">Minimalist Apartment</a>
-              </h4>
-              <p class="project-card-location">Dubai</p>
+          <!-- Card 4 -->
+          <div class="col-lg-3 col-md-6 col-12">
+            <div class="project-grid-card">
+              <div class="project-card-image">
+                <img src="/static/img/portfolio/project-1.jpg" alt="Minimalist Apartment">
+              </div>
+              <div class="project-card-info">
+                <h4 class="project-card-title">
+                  <a href="{{ url_for('projects') }}">Minimalist Apartment</a>
+                </h4>
+                <p class="project-card-location">Dubai</p>
+              </div>
             </div>
           </div>
-        </div>
+        {% endif %}
       </div>
     </div>
   </div>

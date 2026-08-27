@@ -45,6 +45,7 @@
     }
     .ongoing-project-card {
       position: relative;
+      display: block;
       border-radius: 12px;
       height: 240px;
       transition: transform 0.4s ease, box-shadow 0.4s ease;
@@ -52,6 +53,8 @@
       box-shadow: 0 8px 24px rgba(27, 31, 35, 0.08);
       cursor: pointer;
       background: #d7d7d7;
+      text-decoration: none;
+      color: inherit;
     }
     .ongoing-project-card:hover {
       transform: translateY(-5px);
@@ -102,123 +105,6 @@
       max-width: 100%;
       font-family: 'Playfair Display', serif;
       margin: 0;
-    }
-    .ongoing-project-meta {
-      color: #6b7280;
-      font-size: 14px;
-      margin-bottom: 10px;
-      display: none;
-    }
-    .ongoing-project-description {
-      color: #4b5563;
-      font-size: 14px;
-      line-height: 1.7;
-      margin-bottom: 18px;
-      display: none;
-    }
-    .ongoing-project-gallery {
-      display: none;
-    }
-    .ongoing-project-video {
-      display: none;
-    }
-    .ongoing-project-view-btn {
-      display: none;
-    }
-    .ongoing-project-modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.82);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 9999;
-      padding: 24px;
-    }
-    .ongoing-project-modal.open {
-      display: flex;
-    }
-    .ongoing-project-modal-shell {
-      position: relative;
-      width: min(100%, 1150px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-    .ongoing-project-modal-stage {
-      position: relative;
-      width: min(100%, 1000px);
-      max-height: 78vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 18px;
-      overflow: hidden;
-      background: rgba(17, 17, 17, 0.6);
-      box-shadow: 0 35px 80px rgba(0, 0, 0, 0.28);
-    }
-    .ongoing-project-modal-stage img,
-    .ongoing-project-modal-stage video {
-      display: block;
-      width: 100%;
-      max-height: 78vh;
-      object-fit: contain;
-      background: #0d0d0d;
-    }
-    .ongoing-project-modal-meta {
-      color: #f8f2e8;
-      font-size: 14px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      text-align: center;
-      max-width: 900px;
-      line-height: 1.7;
-      font-family: 'Playfair Display', serif;
-    }
-    .ongoing-project-modal-close,
-    .ongoing-project-modal-prev,
-    .ongoing-project-modal-next {
-      position: absolute;
-      z-index: 100000;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #fff;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      font-size: 22px;
-    }
-    .ongoing-project-modal-close:hover,
-    .ongoing-project-modal-prev:hover,
-    .ongoing-project-modal-next:hover {
-      background: #906e49;
-      border-color: #906e49;
-      color: #fff;
-    }
-    .ongoing-project-modal-close {
-      top: 30px;
-      right: 40px;
-    }
-    .ongoing-project-modal-prev {
-      left: 40px;
-      top: 50%;
-      transform: translateY(-50%);
-    }
-    .ongoing-project-modal-next {
-      right: 40px;
-      top: 50%;
-      transform: translateY(-50%);
-    }
-    .ongoing-project-modal .lightbox-counter {
-      margin-top: 0;
-      margin-bottom: 0;
     }
     .explore-card-overlay {
       position: absolute;
@@ -298,23 +184,17 @@
         <div class="text-center mb-4">
           <div class="title-ornament mb-3">
             <i class="fa fa-gem text-gold fs-6" style="color: #cca471;"></i>
-            <span class="primary text-uppercase fw-bold" style="letter-spacing: 0.12em; font-size: 12px;">Ongoing Projects</span>
+            <span class="primary text-uppercase fw-bold" style="letter-spacing: 0.12em; font-size: 12px;">Project Work</span>
             <i class="fa fa-gem text-gold fs-6" style="color: #cca471;"></i>
           </div>
-          <h3 class="mt-2 mb-0" style="font-family: 'Playfair Display', serif; font-size: clamp(2rem, 3vw, 3rem); color: #1b1b1b;">Designs in Progress</h3>
+          <h3 class="mt-2 mb-0" style="font-family: 'Playfair Display', serif; font-size: clamp(2rem, 3vw, 3rem); color: #1b1b1b;">Projects We Have Done</h3>
         </div>
 
         <div class="row g-3 row-cols-2 row-cols-sm-2 row-cols-md-3 row-cols-lg-5">
           {% for project in ongoing_projects %}
           {% set project_main_image = project.featured_image or (project.photos[0] if project.photos else '') %}
           <div class="col">
-            <div class="ongoing-project-card"
-                 data-title="{{ project.title | e }}"
-                 data-location="{{ project.location | e }}"
-                 data-status="{{ project.status | e }}"
-                 data-description="{{ project.description | e }}"
-                 data-photos="{{ project.photos|join('||') if project.photos else '' }}"
-                 data-videos="{{ project.videos|join('||') if project.videos else '' }}">
+            <a class="ongoing-project-card" href="{{ project.detail_url }}">
               {% if project_main_image %}
               <img src="{{ project_main_image }}" alt="{{ project.title }}" class="ongoing-project-image" loading="lazy">
               {% endif %}
@@ -324,38 +204,13 @@
                 {% endif %}
                 <h6 class="ongoing-project-title">{{ project.title }}</h6>
               </div>
-            </div>
+            </a>
           </div>
           {% endfor %}
         </div>
       </div>
     </section>
     {% endif %}
-
-    <div id="ongoingProjectModal" class="ongoing-project-modal" aria-hidden="true" role="dialog" aria-modal="true">
-      <button type="button" class="ongoing-project-modal-close" aria-label="Close project details"><i class="fa fa-times"></i></button>
-      <button type="button" class="ongoing-project-modal-prev" aria-label="Previous project media"><i class="fa fa-angle-left"></i></button>
-      <div class="ongoing-project-modal-shell">
-        <div class="ongoing-project-modal-stage">
-          <img id="ongoingProjectModalImage" src="" alt="Project preview" />
-          <video id="ongoingProjectModalVideo" controls playsinline preload="metadata" style="display:none;"></video>
-        </div>
-        <div id="ongoingProjectModalMeta" class="ongoing-project-modal-meta"></div>
-        <div id="ongoingProjectModalCounter" class="lightbox-counter">0 / 0</div>
-      </div>
-      <button type="button" class="ongoing-project-modal-next" aria-label="Next project media"><i class="fa fa-angle-right"></i></button>
-    </div>
-
-    <!-- Lightbox Preview Markup -->
-    <div id="gallery-lightbox" class="lightbox" aria-hidden="true" role="dialog">
-      <button class="lightbox-close" aria-label="Close Preview"><i class="fa fa-times"></i></button>
-      <button class="lightbox-prev" aria-label="Previous Image"><i class="fa fa-angle-left"></i></button>
-      <div class="lightbox-content">
-        <img class="lightbox-img" src="" alt="Gallery Preview" />
-        <div class="lightbox-counter">0 / 0</div>
-      </div>
-      <button class="lightbox-next" aria-label="Next Image"><i class="fa fa-angle-right"></i></button>
-    </div>
 
     <!-- Appointment Section Starts -->
     <div class="appointment py-5 bg-secondarylight">
@@ -400,139 +255,4 @@
       </div>
     </div>
     <!-- Appointment Section Ends -->
-{% endblock %}
-
-{% block scripts %}
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const modal = document.getElementById('ongoingProjectModal');
-    const modalImage = document.getElementById('ongoingProjectModalImage');
-    const modalVideo = document.getElementById('ongoingProjectModalVideo');
-    const modalMeta = document.getElementById('ongoingProjectModalMeta');
-    const modalCounter = document.getElementById('ongoingProjectModalCounter');
-    const closeBtn = document.querySelector('.ongoing-project-modal-close');
-    const prevBtn = document.querySelector('.ongoing-project-modal-prev');
-    const nextBtn = document.querySelector('.ongoing-project-modal-next');
-
-    let currentProjectCard = null;
-    let currentProjectMedia = [];
-    let currentMediaIndex = 0;
-
-    function splitMedia(value) {
-      return value ? value.split('||').map(item => item.trim()).filter(Boolean) : [];
-    }
-
-    function isVideoUrl(value) {
-      return /\.(mp4|webm|ogg)(\?|$)/i.test(value) || /video/i.test(value);
-    }
-
-    function updateProjectLightbox() {
-      if (!currentProjectCard || !currentProjectMedia.length) return;
-
-      const item = currentProjectMedia[currentMediaIndex];
-      const title = currentProjectCard.dataset.title || 'Project';
-      const location = currentProjectCard.dataset.location || '';
-      const status = currentProjectCard.dataset.status || '';
-
-      modalMeta.innerHTML = '';
-      const metaText = [title, status, location].filter(Boolean).join(' • ');
-      modalMeta.textContent = metaText;
-
-      if (isVideoUrl(item)) {
-        modalImage.style.display = 'none';
-        modalVideo.style.display = 'block';
-        modalVideo.src = item;
-        modalVideo.load();
-      } else {
-        modalImage.style.display = 'block';
-        modalVideo.style.display = 'none';
-        modalVideo.removeAttribute('src');
-        modalImage.src = item;
-        modalImage.alt = title;
-      }
-
-      modalCounter.textContent = (currentMediaIndex + 1) + ' / ' + currentProjectMedia.length;
-    }
-
-    function openModal(card) {
-      currentProjectCard = card;
-      currentProjectMedia = [...splitMedia(card.dataset.photos), ...splitMedia(card.dataset.videos)];
-      if (!currentProjectMedia.length) {
-        currentProjectMedia = [card.querySelector('img')?.src || ''];
-      }
-      currentMediaIndex = 0;
-      modal.classList.add('open');
-      modal.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
-      updateProjectLightbox();
-    }
-
-    function closeModal() {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
-      modalImage.removeAttribute('src');
-      modalVideo.removeAttribute('src');
-      modalVideo.pause();
-      currentProjectCard = null;
-      currentProjectMedia = [];
-      currentMediaIndex = 0;
-    }
-
-    function nextMedia() {
-      if (!currentProjectMedia.length) return;
-      currentMediaIndex = (currentMediaIndex + 1) % currentProjectMedia.length;
-      updateProjectLightbox();
-    }
-
-    function prevMedia() {
-      if (!currentProjectMedia.length) return;
-      currentMediaIndex = (currentMediaIndex - 1 + currentProjectMedia.length) % currentProjectMedia.length;
-      updateProjectLightbox();
-    }
-
-    document.querySelectorAll('.ongoing-project-card').forEach((card) => {
-      card.addEventListener('click', function (event) {
-        if (event.target.closest('button, a, input, textarea, select')) {
-          return;
-        }
-        openModal(card);
-      });
-    });
-
-    if (closeBtn) {
-      closeBtn.addEventListener('click', closeModal);
-    }
-
-    if (prevBtn) {
-      prevBtn.addEventListener('click', function (event) {
-        event.stopPropagation();
-        prevMedia();
-      });
-    }
-
-    if (nextBtn) {
-      nextBtn.addEventListener('click', function (event) {
-        event.stopPropagation();
-        nextMedia();
-      });
-    }
-
-    modal.addEventListener('click', function (event) {
-      if (event.target === modal) closeModal();
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (!modal.classList.contains('open')) return;
-
-      if (event.key === 'Escape') {
-        closeModal();
-      } else if (event.key === 'ArrowRight') {
-        nextMedia();
-      } else if (event.key === 'ArrowLeft') {
-        prevMedia();
-      }
-    });
-  });
-</script>
 {% endblock %}

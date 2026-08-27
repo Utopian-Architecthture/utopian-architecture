@@ -42,6 +42,44 @@
                 width: 100% !important;
             }
         }
+        .op-icon-preview-wrap {
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        .op-icon-spinner {
+            display: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 3px solid #e8dec8;
+            border-top-color: var(--admin-accent);
+            animation: op-icon-spin 0.7s linear infinite;
+        }
+        @keyframes op-icon-spin {
+            to { transform: rotate(360deg); }
+        }
+        .op-icon-preview-img {
+            display: none;
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            background: #fff;
+        }
+        .op-icon-preview-class {
+            display: none;
+            width: 44px;
+            height: 44px;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: var(--admin-accent);
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            background: #fff;
+        }
     </style>
 
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px;">
@@ -59,13 +97,8 @@
     {% if categories %}
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px;">
             {% for cat in categories %}
-                <div class="admin-panel" style="align-items: flex-start; text-align: left; padding: 34px 25px 25px 25px; min-height: auto; border-top: 4px solid var(--admin-accent); position: relative; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; width: 100%; box-sizing: border-box;" onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 10px 30px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 20px rgba(0, 0, 0, 0.05)';">
-                    {% if cat.show_on_projects or cat.show_on_projects is none %}
-                    <span style="position: absolute; top: 5px; right: 12px; background: #28a745; color: white; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 20;">
-                        <i class="fa-solid fa-check-circle"></i> Shown on Projects
-                    </span>
-                    {% endif %}
-                    
+                <div class="admin-panel" style="align-items: flex-start; text-align: left; padding: 25px; min-height: auto; border-top: 4px solid var(--admin-accent); position: relative; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; width: 100%; box-sizing: border-box;" onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 10px 30px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 20px rgba(0, 0, 0, 0.05)';">
+
                     <div style="position: relative; width: 100%; margin-bottom: 15px; border-radius: 8px; overflow: hidden; height: 200px; background: #eae5df;">
                         {% if cat.video_url %}
                         <video autoplay muted loop playsinline poster="{{ cat.image_url if cat.image_url else '' }}" style="width: 100%; height: 100%; object-fit: cover; display: block; background: #000;">
@@ -101,9 +134,8 @@
                                 data-name="{{ cat.name | e }}"
                                 data-slug="{{ cat.slug | e }}"
                                 data-position="{{ cat.position }}"
-                                data-show-on-projects="{{ 'true' if (cat.show_on_projects or cat.show_on_projects is none) else 'false' }}"
                                 data-icon="{{ cat.icon_class | e }}"
-                                data-video="{{ cat.video_url | e }}"
+                                data-image="{{ cat.image_url | e }}"
                                 onclick="openEditModal(this)"
                                 style="padding: 8px 15px; font-size: 13px; background: transparent; border: 1px solid var(--admin-accent); color: var(--admin-accent); border-radius: 6px;">
                             <i class="fa-solid fa-pen"></i> Edit
@@ -141,18 +173,21 @@
             <form action="{{ url_for('add_portfolio_category') }}" method="POST" enctype="multipart/form-data" id="addForm">
                 <div style="margin-bottom: 18px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Name <span style="color: #dc3545">*</span></label>
-                    <input type="text" name="name" required placeholder="e.g. LIVING ROOMS"
+                    <input type="text" name="name" id="addName" required autocomplete="off" placeholder="e.g. LIVING ROOMS"
                            style="width: 100%; box-sizing: border-box; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.3s;"
+                           oninput="autoFillSlug('add')"
                            onfocus="this.style.borderColor='var(--admin-accent)'; this.style.outline='none';"
                            onblur="this.style.borderColor='#ddd';">
                 </div>
-                
+
                 <div style="margin-bottom: 18px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Slug <span style="color: #dc3545">*</span></label>
-                    <input type="text" name="slug" required placeholder="e.g. living-rooms"
+                    <input type="text" name="slug" id="addSlug" required autocomplete="off" placeholder="Auto-filled from name — edit if you want a different one"
                            style="width: 100%; box-sizing: border-box; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.3s;"
+                           oninput="this.dataset.manual='true';"
                            onfocus="this.style.borderColor='var(--admin-accent)'; this.style.outline='none';"
                            onblur="this.style.borderColor='#ddd';">
+                    <div style="font-size: 12px; color: #777; margin-top: 6px;">Must be unique. Auto-generated from the name unless you edit it yourself.</div>
                 </div>
 
                 <div style="margin-bottom: 18px;">
@@ -163,60 +198,37 @@
                            onblur="this.style.borderColor='#ddd';">
                 </div>
 
-                <div style="margin-bottom: 18px; background: #fdfbf7; padding: 14px 16px; border-radius: 8px; border: 1px solid #e8dec8;">
-                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: #333; font-size: 14px; cursor: pointer; margin-bottom: 0;">
-                        <input type="checkbox" name="show_on_projects" id="addShowOnProjects" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--admin-accent);">
-                        <span>Show on Projects Page?</span>
-                    </label>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px;">
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Image</label>
-                        <div style="position: relative; width: 100%; border: 1px dashed #ccc; border-radius: 8px; padding: 15px; background: rgb(250, 250, 250); cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='#ccc'; this.style.background='#fafafa';">
-                            <input type="file" id="add-cat-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('add-file-name-display').innerText = this.files[0] ? this.files[0].name : 'Choose an image or drag &amp; drop'; document.getElementById('add-file-name-display').style.color = this.files[0] ? 'var(--admin-accent)' : '#888';">
-                            <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
-                                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 28px; color: var(--admin-accent);"></i>
-                                <div style="text-align: left;">
-                                    <div id="add-file-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose an image or drag &amp; drop</div>
-                                    <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Supported formats: JPEG, PNG, WEBP</div>
-                                </div>
+                <div style="margin-bottom: 22px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Image</label>
+                    <div style="position: relative; width: 100%; border: 1px dashed #ccc; border-radius: 8px; padding: 15px; background: rgb(250, 250, 250); cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='#ccc'; this.style.background='#fafafa';">
+                        <input type="file" id="add-cat-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('add-file-name-display').innerText = this.files[0] ? this.files[0].name : 'Choose an image or drag &amp; drop'; document.getElementById('add-file-name-display').style.color = this.files[0] ? 'var(--admin-accent)' : '#888'; handleImageFilePreview(this, 'add');">
+                        <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 28px; color: var(--admin-accent);"></i>
+                            <div style="text-align: left;">
+                                <div id="add-file-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose an image or drag &amp; drop</div>
+                                <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Supported formats: JPEG, PNG, WEBP</div>
                             </div>
                         </div>
                     </div>
-
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Media Gallery (multiple)</label>
-                        <div style="display: flex; gap: 8px; flex-direction: column;">
-                            <input type="file" id="add-cat-media" name="media_files" accept="image/*,video/*" multiple style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
-                            <textarea name="media_urls" rows="3" placeholder="Add image/video URLs, one per line or comma separated" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; resize: vertical; font-family: inherit; min-height: 72px;"></textarea>
-                            <div style="font-size: 12px; color: #777;">Upload multiple images or videos here. First image is used as the card preview, and all media open in the gallery modal.</div>
-                        </div>
+                    <div id="add-image-preview-wrap" class="op-icon-preview-wrap" style="margin-top: 10px;">
+                        <div id="add-image-spinner" class="op-icon-spinner"></div>
+                        <img id="add-image-preview-img" class="op-icon-preview-img" style="width: 56px; height: 56px;" alt="Background image preview">
+                        <span style="font-size: 12px; color: #777;">Selected image</span>
                     </div>
                 </div>
 
                 <div style="margin-bottom: 22px;">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Video (optional)</label>
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Icon / Logo (optional)</label>
                     <div style="display: flex; gap: 8px; flex-direction: column;">
-                        <input type="file" id="add-cat-video" name="video" accept="video/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
-                        <input type="url" name="video_url" placeholder="Or video URL (YouTube, MP4, etc.)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                        <div style="font-size: 12px; color: #777;">Provide either an image or a video. If both are added, the first image is shown on the card and the gallery opens all media.</div>
+                        <input type="file" id="add-cat-icon" name="icon" accept="image/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;" onchange="handleIconFilePreview(this, 'add')">
+                        <div id="add-icon-preview-wrap" class="op-icon-preview-wrap">
+                            <div id="add-icon-spinner" class="op-icon-spinner"></div>
+                            <img id="add-icon-preview-img" class="op-icon-preview-img" alt="Icon preview">
+                        </div>
+                        <div style="font-size: 12px; color: #777;">Icon stays blank unless you upload one. Shown next to the category title.</div>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px;">
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Icon / Logo (optional)</label>
-                        <div style="display: flex; gap: 8px; flex-direction: column;">
-                            <input type="file" id="add-cat-icon" name="icon" accept="image/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;" onchange="document.getElementById('add-icon-name').innerText = this.files[0] ? this.files[0].name : 'Choose an icon image'; document.getElementById('add-icon-name').style.color = this.files[0] ? 'var(--admin-accent)' : '#888';">
-                            <input type="url" name="icon_url" placeholder="Or icon image URL (optional)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                            <input type="text" name="icon_class" placeholder="Or icon CSS class (e.g. fa-solid fa-couch)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                            <div style="font-size: 12px; color: #777;">If you upload an icon image it will be used; otherwise icon URL or CSS class will be used in that order.</div>
-                        </div>
-                    </div>
-                    <div></div>
-                </div>
-                
                 <div class="admin-modal-actions" style="display: flex; gap: 15px; margin-top: 25px;">
                     <button type="button" onclick="closeAllModals()" style="flex: 1; padding: 12px; border: 1px solid #ddd; background: white; border-radius: 8px; font-weight: 600; color: #555; cursor: pointer; transition: background 0.3s;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='white'">Cancel</button>
                     <button type="submit" style="flex: 1; padding: 12px; border: none; background: var(--admin-accent); border-radius: 8px; font-weight: 600; color: white; cursor: pointer; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">Add Category</button>
@@ -234,7 +246,7 @@
             <form action="" method="POST" enctype="multipart/form-data" id="editForm">
                 <div style="margin-bottom: 18px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Name <span style="color: #dc3545">*</span></label>
-                    <input type="text" name="name" id="editName" required
+                    <input type="text" name="name" id="editName" required autocomplete="off"
                            style="width: 100%; box-sizing: border-box; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.3s;"
                            onfocus="this.style.borderColor='var(--admin-accent)'; this.style.outline='none';"
                            onblur="this.style.borderColor='#ddd';">
@@ -242,10 +254,11 @@
 
                 <div style="margin-bottom: 18px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Slug <span style="color: #dc3545">*</span></label>
-                    <input type="text" name="slug" id="editSlug" required
+                    <input type="text" name="slug" id="editSlug" required autocomplete="off"
                            style="width: 100%; box-sizing: border-box; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.3s;"
                            onfocus="this.style.borderColor='var(--admin-accent)'; this.style.outline='none';"
                            onblur="this.style.borderColor='#ddd';">
+                    <div style="font-size: 12px; color: #777; margin-top: 6px;">Must stay unique across all categories.</div>
                 </div>
 
                 <div style="margin-bottom: 18px;">
@@ -256,63 +269,39 @@
                            onblur="this.style.borderColor='#ddd';">
                 </div>
 
-                <div style="margin-bottom: 18px; background: #fdfbf7; padding: 14px 16px; border-radius: 8px; border: 1px solid #e8dec8;">
-                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: #333; font-size: 14px; cursor: pointer; margin-bottom: 0;">
-                        <input type="checkbox" name="show_on_projects" id="editShowOnProjects" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--admin-accent);">
-                        <span>Show on Projects Page?</span>
-                    </label>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px;">
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Image (Leave empty to keep current)</label>
-                        <div style="position: relative; width: 100%; border: 1px dashed #ccc; border-radius: 8px; padding: 15px; background: rgb(250, 250, 250); cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='#ccc'; this.style.background='#fafafa';">
-                            <input type="file" id="edit-cat-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('edit-file-name-display').innerText = this.files[0] ? this.files[0].name : 'Choose a new image or drag &amp; drop'; document.getElementById('edit-file-name-display').style.color = this.files[0] ? 'var(--admin-accent)' : '#888';">
-                            <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
-                                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 28px; color: var(--admin-accent);"></i>
-                                <div style="text-align: left;">
-                                    <div id="edit-file-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose a new image or drag &amp; drop</div>
-                                    <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Supported formats: JPEG, PNG, WEBP</div>
-                                </div>
-                            </div>
-                        </div>
+                <div style="margin-bottom: 22px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Image</label>
+                    <div id="edit-current-image-wrap" style="display:none; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <img id="edit-current-image-preview" style="width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd;" alt="Current background">
+                        <span id="edit-current-image-label" style="font-size: 12px; color: #777;">Current image. Choose a new one below to replace it, or leave empty to keep it.</span>
                     </div>
-
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Media Gallery (multiple)</label>
-                        <div style="display: flex; gap: 8px; flex-direction: column;">
-                            <input type="file" id="edit-cat-media" name="media_files" accept="image/*,video/*" multiple style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
-                            <textarea id="edit_media_urls" name="media_urls" rows="3" placeholder="Add image/video URLs, one per line or comma separated" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; resize: vertical; font-family: inherit; min-height: 72px;"></textarea>
-                            <label style="font-size: 13px; color: #555; display:flex; gap:8px; align-items:center;"><input type="checkbox" name="clear_media" id="clear_media"> Replace all current gallery media</label>
-                            <div style="font-size: 12px; color: #777;">Upload multiple images or videos here. First image is used as the card preview, and all media open in the gallery modal.</div>
+                    <div style="position: relative; width: 100%; border: 1px dashed #ccc; border-radius: 8px; padding: 15px; background: rgb(250, 250, 250); cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='#ccc'; this.style.background='#fafafa';">
+                        <input type="file" id="edit-cat-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('edit-file-name-display').innerText = this.files[0] ? this.files[0].name : 'Choose a new image or drag &amp; drop'; document.getElementById('edit-file-name-display').style.color = this.files[0] ? 'var(--admin-accent)' : '#888'; handleEditImageFilePreview(this);">
+                        <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 28px; color: var(--admin-accent);"></i>
+                            <div style="text-align: left;">
+                                <div id="edit-file-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose a new image or drag &amp; drop</div>
+                                <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Supported formats: JPEG, PNG, WEBP</div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <div style="margin-bottom: 22px;">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Background Video (optional)</label>
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Icon / Logo</label>
+                    <div id="edit-icon-preview-wrap" class="op-icon-preview-wrap" style="margin-bottom: 10px;">
+                        <div id="edit-icon-spinner" class="op-icon-spinner"></div>
+                        <img id="edit-icon-preview-img" class="op-icon-preview-img" alt="Icon preview">
+                        <i id="edit-icon-preview-class" class="op-icon-preview-class"></i>
+                        <span style="font-size: 12px; color: #777;">Current icon</span>
+                    </div>
                     <div style="display: flex; gap: 8px; flex-direction: column;">
-                        <input type="file" id="edit-cat-video" name="video" accept="video/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;">
-                        <input type="url" id="edit_video_url" name="video_url" placeholder="Or video URL (YouTube, MP4, etc.)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                        <label style="font-size: 13px; color: #555; display:flex; gap:8px; align-items:center;"><input type="checkbox" name="clear_video" id="clear_video"> Remove current video</label>
-                        <div style="font-size: 12px; color: #777;">Provide either an image or a video. If both are added, the first image is shown on the card and the gallery opens all media.</div>
+                        <input type="file" id="edit-cat-icon" name="icon" accept="image/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;" onchange="handleIconFilePreview(this, 'edit')">
+                        <label style="font-size: 13px; color: #555; display:flex; gap:8px; align-items:center;"><input type="checkbox" name="remove_icon" id="remove_icon" onchange="if(this.checked){document.getElementById('edit-icon-preview-wrap').style.display='none';}"> Remove existing icon</label>
+                        <div style="font-size: 12px; color: #777;">Leave empty to keep the current icon. Shown next to the category title.</div>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px;">
-                    <div>
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #444; font-size: 14px;">Icon / Logo (optional)</label>
-                        <div style="display: flex; gap: 8px; flex-direction: column;">
-                            <input type="file" id="edit-cat-icon" name="icon" accept="image/*" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd; background: #fff;" onchange="document.getElementById('edit-icon-name').innerText = this.files[0] ? this.files[0].name : 'Choose an icon image'; document.getElementById('edit-icon-name').style.color = this.files[0] ? 'var(--admin-accent)' : '#888';">
-                            <input type="url" id="edit_icon_url" name="icon_url" placeholder="Or icon image URL (optional)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                            <input type="text" name="icon_class" id="edit_icon_class" placeholder="Or icon CSS class (e.g. fa-solid fa-couch)" style="padding: 10px; border-radius: 6px; border: 1px solid #ddd;">
-                            <label style="font-size: 13px; color: #555; display:flex; gap:8px; align-items:center;"><input type="checkbox" name="remove_icon" id="remove_icon"> Remove existing icon</label>
-                            <div style="font-size: 12px; color: #777;">If you upload an icon image it will be used; otherwise icon URL or CSS class will be used in that order.</div>
-                        </div>
-                    </div>
-                    <div></div>
-                </div>
-                
                 <div class="admin-modal-actions" style="display: flex; gap: 15px; margin-top: 25px;">
                     <button type="button" onclick="closeAllModals()" style="flex: 1; padding: 12px; border: 1px solid #ddd; background: white; border-radius: 8px; font-weight: 600; color: #555; cursor: pointer; transition: background 0.3s;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='white'">Cancel</button>
                     <button type="submit" style="flex: 1; padding: 12px; border: none; background: var(--admin-accent); border-radius: 8px; font-weight: 600; color: white; cursor: pointer; transition: opacity 0.3s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">Save Changes</button>
@@ -345,7 +334,153 @@
         const editModal = document.getElementById('editModal');
         const deleteModal = document.getElementById('deleteModal');
 
+        function looksLikeIconImage(value) {
+            return value.startsWith('http') || value.startsWith('/') || value.startsWith('data:') || value.indexOf('/') !== -1;
+        }
+
+        function resolveIconImageSrc(value) {
+            if (value.startsWith('http') || value.startsWith('/') || value.startsWith('data:')) return value;
+            return '/static/' + value;
+        }
+
+        function hideIconPreview(prefix) {
+            const wrap = document.getElementById(prefix + '-icon-preview-wrap');
+            const spinner = document.getElementById(prefix + '-icon-spinner');
+            const img = document.getElementById(prefix + '-icon-preview-img');
+            const classIcon = document.getElementById(prefix + '-icon-preview-class');
+            if (wrap) wrap.style.display = 'none';
+            if (spinner) spinner.style.display = 'none';
+            if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
+            if (classIcon) { classIcon.style.display = 'none'; classIcon.className = 'op-icon-preview-class'; }
+        }
+
+        function showIconPreview(prefix, src) {
+            const wrap = document.getElementById(prefix + '-icon-preview-wrap');
+            const spinner = document.getElementById(prefix + '-icon-spinner');
+            const img = document.getElementById(prefix + '-icon-preview-img');
+            const classIcon = document.getElementById(prefix + '-icon-preview-class');
+            if (!wrap || !img) return;
+            wrap.style.display = 'flex';
+            if (spinner) spinner.style.display = 'none';
+            if (classIcon) classIcon.style.display = 'none';
+            img.src = src;
+            img.style.display = 'block';
+        }
+
+        function showIconClassPreview(prefix, cssClass) {
+            const wrap = document.getElementById(prefix + '-icon-preview-wrap');
+            const img = document.getElementById(prefix + '-icon-preview-img');
+            const classIcon = document.getElementById(prefix + '-icon-preview-class');
+            if (!wrap || !classIcon) return;
+            wrap.style.display = 'flex';
+            if (img) img.style.display = 'none';
+            classIcon.className = 'op-icon-preview-class ' + cssClass;
+            classIcon.style.display = 'flex';
+        }
+
+        function handleIconFilePreview(inputEl, prefix) {
+            const file = inputEl.files && inputEl.files[0];
+            const wrap = document.getElementById(prefix + '-icon-preview-wrap');
+            const spinner = document.getElementById(prefix + '-icon-spinner');
+            const img = document.getElementById(prefix + '-icon-preview-img');
+            const classIcon = document.getElementById(prefix + '-icon-preview-class');
+            if (!file) {
+                hideIconPreview(prefix);
+                return;
+            }
+            wrap.style.display = 'flex';
+            spinner.style.display = 'inline-block';
+            img.style.display = 'none';
+            if (classIcon) classIcon.style.display = 'none';
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                setTimeout(function () {
+                    spinner.style.display = 'none';
+                    img.src = e.target.result;
+                    img.style.display = 'block';
+                }, 500);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleImageFilePreview(inputEl, prefix) {
+            const file = inputEl.files && inputEl.files[0];
+            const wrap = document.getElementById(prefix + '-image-preview-wrap');
+            const spinner = document.getElementById(prefix + '-image-spinner');
+            const img = document.getElementById(prefix + '-image-preview-img');
+            if (!wrap || !img) return;
+            if (!file) {
+                wrap.style.display = 'none';
+                img.removeAttribute('src');
+                return;
+            }
+            wrap.style.display = 'flex';
+            if (spinner) spinner.style.display = 'inline-block';
+            img.style.display = 'none';
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                setTimeout(function () {
+                    if (spinner) spinner.style.display = 'none';
+                    img.src = e.target.result;
+                    img.style.display = 'block';
+                }, 400);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleEditImageFilePreview(inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            const wrap = document.getElementById('edit-current-image-wrap');
+            const img = document.getElementById('edit-current-image-preview');
+            const label = document.getElementById('edit-current-image-label');
+            if (!wrap || !img) return;
+
+            if (!file) {
+                const original = img.getAttribute('data-original-src') || '';
+                if (original) {
+                    img.src = original;
+                    wrap.style.display = 'flex';
+                    if (label) label.textContent = 'Current image. Choose a new one below to replace it, or leave empty to keep it.';
+                } else {
+                    wrap.style.display = 'none';
+                }
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                img.src = e.target.result;
+                wrap.style.display = 'flex';
+                if (label) label.textContent = 'New image selected — this will replace the current one on save.';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function slugify(value) {
+            return (value || '')
+                .toString()
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '');
+        }
+
+        function autoFillSlug(prefix) {
+            const nameInput = document.getElementById(prefix + 'Name');
+            const slugInput = document.getElementById(prefix + 'Slug');
+            if (!nameInput || !slugInput) return;
+            if (slugInput.dataset.manual === 'true') return;
+            slugInput.value = slugify(nameInput.value);
+        }
+
         function openAddModal() {
+            document.getElementById('addForm').reset();
+            document.getElementById('addSlug').dataset.manual = 'false';
+            document.getElementById('add-file-name-display').innerText = 'Choose an image or drag & drop';
+            document.getElementById('add-file-name-display').style.color = '#888';
+            document.getElementById('add-image-preview-wrap').style.display = 'none';
+            document.getElementById('add-image-preview-img').removeAttribute('src');
+            hideIconPreview('add');
             addModal.style.display = 'flex';
             document.body.style.overflow = 'hidden';
         }
@@ -355,39 +490,42 @@
             const name = btn.getAttribute('data-name');
             const slug = btn.getAttribute('data-slug');
             const position = btn.getAttribute('data-position');
-            const showOnProjects = btn.getAttribute('data-show-on-projects') === 'true';
             const iconVal = btn.getAttribute('data-icon') || '';
-            const videoVal = btn.getAttribute('data-video') || '';
+            const imageVal = btn.getAttribute('data-image') || '';
 
             document.getElementById('editForm').action = "/admin/portfolio-categories/edit/" + id;
             document.getElementById('editName').value = name;
             document.getElementById('editSlug').value = slug;
             document.getElementById('editPosition').value = position;
-            const editCheckbox = document.getElementById('editShowOnProjects');
-            if (editCheckbox) {
-                editCheckbox.checked = showOnProjects;
+
+            document.getElementById('edit-cat-image').value = '';
+            document.getElementById('edit-file-name-display').innerText = 'Choose a new image or drag & drop';
+            document.getElementById('edit-file-name-display').style.color = '#888';
+
+            const currentImageWrap = document.getElementById('edit-current-image-wrap');
+            const currentImagePreview = document.getElementById('edit-current-image-preview');
+            const currentImageLabel = document.getElementById('edit-current-image-label');
+            if (imageVal && currentImageWrap && currentImagePreview) {
+                const originalSrc = resolveIconImageSrc(imageVal);
+                currentImagePreview.src = originalSrc;
+                currentImagePreview.setAttribute('data-original-src', originalSrc);
+                if (currentImageLabel) currentImageLabel.textContent = 'Current image. Choose a new one below to replace it, or leave empty to keep it.';
+                currentImageWrap.style.display = 'flex';
+            } else if (currentImageWrap) {
+                if (currentImagePreview) currentImagePreview.removeAttribute('data-original-src');
+                currentImageWrap.style.display = 'none';
             }
 
-            const editVideoUrlInput = document.getElementById('edit_video_url');
-            const clearVideoCheckbox = document.getElementById('clear_video');
-            if (editVideoUrlInput) editVideoUrlInput.value = videoVal || '';
-            if (clearVideoCheckbox) clearVideoCheckbox.checked = false;
-
-            // prefill icon fields
-            const editIconUrlInput = document.getElementById('edit_icon_url');
-            const editIconClassInput = document.getElementById('edit_icon_class');
             const removeIconCheckbox = document.getElementById('remove_icon');
-            if (editIconUrlInput) editIconUrlInput.value = '';
-            if (editIconClassInput) editIconClassInput.value = '';
+            document.getElementById('edit-cat-icon').value = '';
             if (removeIconCheckbox) removeIconCheckbox.checked = false;
+            hideIconPreview('edit');
 
             if (iconVal) {
-                // if iconVal looks like a URL/path (contains '/' or starts with 'http' or 'data:'), put into icon_url
-                if (iconVal.startsWith('http') || iconVal.startsWith('/') || iconVal.startsWith('data:') || iconVal.indexOf('/') !== -1) {
-                    if (editIconUrlInput) editIconUrlInput.value = iconVal;
+                if (looksLikeIconImage(iconVal)) {
+                    showIconPreview('edit', resolveIconImageSrc(iconVal));
                 } else {
-                    // otherwise treat as CSS class
-                    if (editIconClassInput) editIconClassInput.value = iconVal;
+                    showIconClassPreview('edit', iconVal);
                 }
             }
 
