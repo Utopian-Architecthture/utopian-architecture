@@ -1569,7 +1569,7 @@ def admin_add_ongoing_project():
     video_urls = _split_text_list(request.form.get('video_urls'))
     for file in video_files:
         if file and file.filename:
-            saved_url = _save_local_upload(file, 'ongoing_project_videos')
+            saved_url = upload_video_to_cloudinary(file, folder_name='ongoing_project_videos') or _save_local_upload(file, 'ongoing_project_videos')
             if saved_url:
                 video_urls.append(saved_url)
 
@@ -1631,7 +1631,7 @@ def admin_edit_ongoing_project(id):
     video_urls = _split_text_list(request.form.get('video_urls'))
     for file in video_files:
         if file and file.filename:
-            saved_url = _save_local_upload(file, 'ongoing_project_videos')
+            saved_url = upload_video_to_cloudinary(file, folder_name='ongoing_project_videos') or _save_local_upload(file, 'ongoing_project_videos')
             if saved_url:
                 video_urls.append(saved_url)
     if video_urls:
@@ -1995,6 +1995,11 @@ def admin_add_gallery():
         if image_url:
             new_items.append(GalleryImage(category=category, image_url=image_url, alt_text=alt_text))
 
+    # Check for direct video URL upload from frontend
+    video_url_form = request.form.get('video_url')
+    if video_url_form:
+        new_items.append(GalleryImage(category=category, video_url=video_url_form, alt_text=alt_text))
+
     for video_file in request.files.getlist('videos'):
         if not video_file or not video_file.filename:
             continue
@@ -2048,14 +2053,18 @@ def admin_edit_gallery(id):
             flash("Invalid image file format or upload failed.", "danger")
             return redirect(url_for('admin_gallery'))
 
-    video_file = request.files.get('video')
-    if video_file and video_file.filename:
-        saved_video_url = upload_video_to_cloudinary(video_file, folder_name="gallery_videos") or _save_local_upload(video_file, 'gallery_videos')
-        if saved_video_url:
-            img.video_url = saved_video_url
-        else:
-            flash("Invalid video file format or upload failed.", "danger")
-            return redirect(url_for('admin_gallery'))
+    video_url_form = request.form.get('video_url')
+    if video_url_form:
+        img.video_url = video_url_form
+    else:
+        video_file = request.files.get('video')
+        if video_file and video_file.filename:
+            saved_video_url = upload_video_to_cloudinary(video_file, folder_name="gallery_videos") or _save_local_upload(video_file, 'gallery_videos')
+            if saved_video_url:
+                img.video_url = saved_video_url
+            else:
+                flash("Invalid video file format or upload failed.", "danger")
+                return redirect(url_for('admin_gallery'))
 
     if not img.image_url and not img.video_url:
         flash("Gallery item must include at least one image or video.", "danger")
@@ -2539,6 +2548,43 @@ def admin_delete_catalogue(catalogue_id):
         flash("Failed to delete the catalogue.", "danger")
         
     return redirect(url_for('admin_catalogue'))
+
+# --- CLOUDINARY SIGNATURE ENDPOINT ---
+@app.route('/api/cloudinary/sign', methods=['POST'])
+@login_required
+def api_cloudinary_sign():
+    import time
+    from flask import jsonify
+    import cloudinary
+    import cloudinary.utils
+    from helpers import ensure_cloudinary_configured
+
+    data = request.get_json() or {}
+    folder = data.get('folder', 'utopia')
+
+    ensure_cloudinary_configured()
+
+    cloud_name = cloudinary.config().cloud_name
+    api_key = cloudinary.config().api_key
+    api_secret = cloudinary.config().api_secret
+
+    if not all([cloud_name, api_key, api_secret]):
+        return jsonify({"error": "Cloudinary is not configured"}), 400
+
+    timestamp = int(time.time())
+    params = {
+        'timestamp': timestamp,
+        'folder': folder
+    }
+
+    signature = cloudinary.utils.api_sign_request(params, api_secret)
+
+    return jsonify({
+        'signature': signature,
+        'timestamp': timestamp,
+        'api_key': api_key,
+        'cloud_name': cloud_name
+    })
 
 # --- CUSTOM 404 ERROR HANDLER ---
 
