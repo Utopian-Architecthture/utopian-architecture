@@ -1836,20 +1836,20 @@ def admin_add_catalog():
         flash("Please fill out all product details.", "danger")
         return redirect(url_for('admin_catalog'))
         
-    image_file = request.files.get('image')
-    if not image_file or image_file.filename == '':
+    # Main image: prefer a URL uploaded directly to Cloudinary from the browser
+    # (bypasses the hosting request-body size limit); fall back to a server-side upload.
+    image_url = (request.form.get('image_url_direct') or '').strip() or None
+    if not image_url:
+        image_file = request.files.get('image')
+        if image_file and image_file.filename != '':
+            image_url = upload_image_to_cloudinary(image_file, folder_name="catalog")
+    if not image_url:
         flash("Please upload a product image.", "danger")
         return redirect(url_for('admin_catalog'))
-        
-    image_url = upload_image_to_cloudinary(image_file, folder_name="catalog")
-    if not image_url:
-        flash("Invalid file format or upload failed.", "danger")
-        return redirect(url_for('admin_catalog'))
 
-    # Handle multiple gallery media (images and/or videos)
-    media_files = request.files.getlist('gallery_media')
-    media_urls = []
-    for m_file in media_files:
+    # Gallery media (images and/or videos): direct-upload URLs + any server-side files
+    media_urls = [u.strip() for u in (request.form.get('gallery_media_urls') or '').split(',') if u.strip()]
+    for m_file in request.files.getlist('gallery_media'):
         if m_file and m_file.filename != '':
             m_url = _upload_catalog_media(m_file)
             if m_url:
@@ -1919,28 +1919,31 @@ def admin_edit_catalog(id):
     prod.description = format_product_description(raw_desc, cat_display_name, subcat_display_name, prod.mrp)
     
 
-    image_file = request.files.get('image')
-    if image_file and image_file.filename != '':
-        new_image_url = upload_image_to_cloudinary(image_file, folder_name="catalog")
-        if new_image_url:
-            prod.image_url = new_image_url
-        else:
-            flash("Invalid file format or upload failed.", "danger")
-            return redirect(url_for('admin_catalog'))
+    # Main image: prefer a browser-direct Cloudinary URL, else a server-side upload
+    direct_image_url = (request.form.get('image_url_direct') or '').strip()
+    if direct_image_url:
+        prod.image_url = direct_image_url
+    else:
+        image_file = request.files.get('image')
+        if image_file and image_file.filename != '':
+            new_image_url = upload_image_to_cloudinary(image_file, folder_name="catalog")
+            if new_image_url:
+                prod.image_url = new_image_url
+            else:
+                flash("Invalid file format or upload failed.", "danger")
+                return redirect(url_for('admin_catalog'))
 
     # Handle multiple gallery media (images and/or videos):
     #  - newly uploaded media is ADDED to the existing gallery media
     #  - "remove_media" clears everything
     #  - "removed_media" is a comma-separated list of individual URLs to drop
-    media_files = request.files.getlist('gallery_media')
-    new_media_urls = []
-    has_new_media = False
-    for m_file in media_files:
+    new_media_urls = [u.strip() for u in (request.form.get('gallery_media_urls') or '').split(',') if u.strip()]
+    for m_file in request.files.getlist('gallery_media'):
         if m_file and m_file.filename != '':
-            has_new_media = True
             m_url = _upload_catalog_media(m_file)
             if m_url:
                 new_media_urls.append(m_url)
+    has_new_media = bool(new_media_urls)
 
     if request.form.get('remove_media') == 'on':
         prod.gallery_images = None

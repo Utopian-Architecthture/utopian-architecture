@@ -173,7 +173,10 @@
             <button type="button" onclick="closeCatalogModal()" style="position: absolute; right: 20px; top: 20px; background: transparent; border: none; font-size: 24px; cursor: pointer; color: var(--admin-text); transition: color 0.2s;" onmouseover="this.style.color='#ff4757';" onmouseout="this.style.color='var(--admin-text)';"><i class="ri-close-line"></i></button>
             <h2 id="modalTitle" class="admin-page-title" style="margin-bottom: 15px; font-size: 20px;">Add Product</h2>
             <form id="catalogForm" method="POST" action="{{ url_for('admin_add_catalog') }}" enctype="multipart/form-data">
-                
+
+                <input type="hidden" name="image_url_direct" id="prod-image-url-direct" value="">
+                <input type="hidden" name="gallery_media_urls" id="prod-gallery-media-urls" value="">
+
                 <div class="admin-form-group" style="margin-bottom: 20px; width: 100%;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #252525; text-align: left; font-size: 13px;">Upload Product Image</label>
                     <div style="position: relative; width: 100%; border: 2px dashed var(--admin-border); border-radius: 8px; padding: 15px; background: #fafafa; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='var(--admin-border)'; this.style.background='#fafafa';">
@@ -458,6 +461,36 @@
             }
         }
 
+        // --- Direct-to-Cloudinary upload (bypasses the hosting request-body size limit) ---
+        async function uploadDirectToCloudinary(file, folder) {
+            const signResp = await fetch('/api/cloudinary/sign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ folder: folder })
+            });
+            if (!signResp.ok) throw new Error('Could not get an upload signature from the server.');
+            const sign = await signResp.json();
+            if (sign.error) throw new Error(sign.error);
+
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('api_key', sign.api_key);
+            fd.append('timestamp', sign.timestamp);
+            fd.append('signature', sign.signature);
+            fd.append('folder', folder);
+
+            const resp = await fetch(`https://api.cloudinary.com/v1_1/${sign.cloud_name}/auto/upload`, {
+                method: 'POST', body: fd
+            });
+            const result = await resp.json();
+            if (!resp.ok) throw new Error((result.error && result.error.message) || 'Cloudinary upload failed.');
+            return result.secure_url || result.url;
+        }
+
+        function catalogFolderFor(file) {
+            return (file.type && file.type.indexOf('video') === 0) ? 'catalog_videos' : 'catalog';
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const editBtns = document.querySelectorAll('.edit-btn');
             const modal = document.getElementById('catalogModal');
@@ -470,6 +503,49 @@
             document.getElementById('prod-gallery').addEventListener('change', renderGalleryPreview);
             document.getElementById('prod-media-remove').addEventListener('change', renderGalleryPreview);
 
+            // Intercept submit: upload any picked files straight to Cloudinary, then post only URLs.
+            let _catalogSubmitting = false;
+            form.addEventListener('submit', async (e) => {
+                if (_catalogSubmitting) return;   // second pass: let it through
+                const imageInput = document.getElementById('prod-image');
+                const galleryInput = document.getElementById('prod-gallery');
+                const imageFile = imageInput.files && imageInput.files[0];
+                const galleryFiles = Array.from(galleryInput.files || []);
+                if (!imageFile && galleryFiles.length === 0) return;   // nothing to upload
+
+                e.preventDefault();
+                const submitBtn = form.querySelector('button[type="submit"]');
+                const originalHtml = submitBtn.innerHTML;
+                submitBtn.disabled = true;
+
+                const total = (imageFile ? 1 : 0) + galleryFiles.length;
+                let done = 0;
+                const tick = () => { submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Uploading ${++done} of ${total}…`; };
+
+                try {
+                    if (imageFile) {
+                        tick();
+                        document.getElementById('prod-image-url-direct').value =
+                            await uploadDirectToCloudinary(imageFile, 'catalog');
+                        imageInput.value = '';
+                    }
+                    const galleryUrls = [];
+                    for (const f of galleryFiles) {
+                        tick();
+                        galleryUrls.push(await uploadDirectToCloudinary(f, catalogFolderFor(f)));
+                    }
+                    document.getElementById('prod-gallery-media-urls').value = galleryUrls.join(',');
+                    galleryInput.value = '';
+
+                    _catalogSubmitting = true;
+                    form.submit();
+                } catch (err) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalHtml;
+                    alert('Upload failed: ' + err.message);
+                }
+            });
+
             // Listen for category selection changes to update subcategory options
             document.getElementById('prod-category').addEventListener('change', function() {
                 updateSubcategories(this.value);
@@ -478,6 +554,8 @@
             editBtns.forEach(btn => {
                 btn.addEventListener('click', () => {
                     _clearObjectUrls();
+                    document.getElementById('prod-image-url-direct').value = '';
+                    document.getElementById('prod-gallery-media-urls').value = '';
 
                     document.getElementById('prod-image').value = '';
                     document.getElementById('file-name-display').innerText = 'Choose a new image or drag & drop';
@@ -555,6 +633,8 @@
             const modalTitle = document.getElementById('modalTitle');
             
             _clearObjectUrls();
+            document.getElementById('prod-image-url-direct').value = '';
+            document.getElementById('prod-gallery-media-urls').value = '';
 
             document.getElementById('prod-image').value = '';
             document.getElementById('file-name-display').innerText = 'Choose an image or drag & drop it here';
