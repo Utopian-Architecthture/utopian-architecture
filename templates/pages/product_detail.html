@@ -30,7 +30,8 @@
     justify-content: center;
     background: #fcfbf9;
   }
-  .product-detail-img-container img {
+  .product-detail-img-container img,
+  .product-detail-img-container video {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -173,12 +174,38 @@
     justify-content: center;
     outline: none;
   }
-  .product-gallery-thumb img {
+  .product-gallery-thumb img,
+  .product-gallery-thumb video {
     width: 100%;
     height: 100%;
     object-fit: cover;
     border-radius: 10px;
     transition: transform 0.3s ease;
+  }
+  .product-gallery-thumb {
+    position: relative;
+  }
+  .product-gallery-thumb .thumb-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 16px;
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 10px;
+    pointer-events: none;
+  }
+  .product-gallery-thumb .thumb-play i {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 50%;
+    padding-left: 3px;
   }
   .product-gallery-thumb:hover {
     transform: translateY(-2px);
@@ -210,6 +237,11 @@
     background: #252525;
     color: #ffffff;
     border-color: #252525;
+  }
+
+  /* Main-stage product video */
+  #product-video-display {
+    background: #000000;
   }
 
   @media (max-width: 991px) {
@@ -289,6 +321,7 @@
       <div class="row gy-5 gx-lg-5">
         <!-- Left Column: Image & Gallery -->
         <div class="col-lg-6 col-12">
+          {% set media_items = product.get_media_items() %}
           <div class="product-detail-img-container">
             <img
               src="{{ product.image_url }}"
@@ -297,35 +330,37 @@
               id="product-image-display"
               style="transition: opacity 0.2s ease, transform 0.2s ease;"
             />
+            <video
+              id="product-video-display"
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              controls
+              style="display: none;"
+            ></video>
           </div>
-          
-          {% set gallery_list = [] %}
-          {% if product.image_url %}
-            {% set _ = gallery_list.append(product.image_url) %}
-          {% endif %}
-          {% if product.gallery_images %}
-            {% for img in product.gallery_images.split(',') %}
-              {% if img.strip() %}
-                {% set _ = gallery_list.append(img.strip()) %}
-              {% endif %}
-            {% endfor %}
-          {% endif %}
-          
-          {% if gallery_list | length > 1 %}
+
+          {% if media_items | length > 1 %}
           <div class="product-gallery-slider-wrapper position-relative">
-            <button class="slider-arrow slider-arrow-prev thumb-swiper-prev" aria-label="Previous image"><i class="fa fa-chevron-left"></i></button>
+            <button class="slider-arrow slider-arrow-prev thumb-swiper-prev" aria-label="Previous item"><i class="fa fa-chevron-left"></i></button>
             <div class="swiper product-gallery-thumbnails">
               <div class="swiper-wrapper">
-                {% for img_path in gallery_list %}
+                {% for m in media_items %}
                 <div class="swiper-slide">
-                  <button class="product-gallery-thumb{% if loop.first %} active{% endif %}" data-target-src="{{ img_path }}" aria-label="View product image {{ loop.index }}">
-                    <img src="{{ img_path }}" alt="{{ product.name }} view {{ loop.index }}" loading="lazy" />
+                  <button class="product-gallery-thumb{% if loop.first %} active{% endif %}" data-media-type="{{ m.type }}" data-media-src="{{ m.url }}" aria-label="View {{ m.type }} {{ loop.index }}">
+                    {% if m.type == 'video' %}
+                    <video src="{{ m.url }}#t=0.1" muted playsinline preload="metadata"></video>
+                    <span class="thumb-play" aria-hidden="true"><i class="fa fa-play"></i></span>
+                    {% else %}
+                    <img src="{{ m.url }}" alt="{{ product.name }} view {{ loop.index }}" loading="lazy" />
+                    {% endif %}
                   </button>
                 </div>
                 {% endfor %}
               </div>
             </div>
-            <button class="slider-arrow slider-arrow-next thumb-swiper-next" aria-label="Next image"><i class="fa fa-chevron-right"></i></button>
+            <button class="slider-arrow slider-arrow-next thumb-swiper-next" aria-label="Next item"><i class="fa fa-chevron-right"></i></button>
           </div>
           {% endif %}
         </div>
@@ -510,27 +545,43 @@
 {% endblock %} {% block scripts %}
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    // Thumbnail gallery switcher logic
+    // Thumbnail gallery switcher logic (images + videos)
     const thumbnails = document.querySelectorAll(".product-gallery-thumb");
     const mainImage = document.getElementById("product-image-display");
-    
-    // Helper function to update main image and active classes
-    function updateMainImage(newSrc) {
-      if (!newSrc) return;
-      const mainImage = document.getElementById("product-image-display");
-      if (!mainImage) return;
+    const mainVideo = document.getElementById("product-video-display");
 
-      // Update active state for all instances of this thumbnail (including clones)
-      document.querySelectorAll('.product-gallery-thumb').forEach(t => t.classList.remove("active"));
-      document.querySelectorAll(`.product-gallery-thumb[data-target-src="${newSrc}"]`).forEach(t => t.classList.add("active"));
-      
-      if (mainImage.src !== newSrc && mainImage.getAttribute('src') !== newSrc) {
+    function setActiveThumb(src) {
+      document.querySelectorAll('.product-gallery-thumb').forEach(t => {
+        t.classList.toggle("active", t.getAttribute("data-media-src") === src);
+      });
+    }
+
+    // Update the main stage with the selected media item
+    function updateMainMedia(type, src) {
+      if (!src) return;
+      setActiveThumb(src);
+
+      if (type === "video" && mainVideo) {
+        if (mainImage) { mainImage.style.display = "none"; }
+        if (mainVideo.getAttribute("src") !== src) { mainVideo.setAttribute("src", src); }
+        mainVideo.style.display = "block";
+        mainVideo.muted = true;
+        mainVideo.loop = true;
+        const playPromise = mainVideo.play();
+        if (playPromise && playPromise.catch) { playPromise.catch(() => {}); }
+        return;
+      }
+
+      // image
+      if (mainVideo) { mainVideo.pause(); mainVideo.style.display = "none"; }
+      if (!mainImage) return;
+      mainImage.style.display = "block";
+      if (mainImage.getAttribute('src') !== src) {
         mainImage.style.opacity = "0";
         mainImage.style.transform = "scale(0.97)";
-        
         setTimeout(() => {
-          mainImage.src = newSrc;
-          mainImage.onload = function() {
+          mainImage.src = src;
+          mainImage.onload = function () {
             mainImage.style.opacity = "1";
             mainImage.style.transform = "scale(1)";
           };
@@ -538,16 +589,14 @@
       }
     }
 
-    if (thumbnails.length > 0 && mainImage) {
+    if (thumbnails.length > 0) {
       // Event delegation to handle cloned slides in Swiper
       const wrapper = document.querySelector('.product-gallery-slider-wrapper');
       if (wrapper) {
         wrapper.addEventListener("click", function (e) {
           const thumb = e.target.closest('.product-gallery-thumb');
           if (!thumb) return;
-          
-          const newSrc = thumb.getAttribute("data-target-src");
-          updateMainImage(newSrc);
+          updateMainMedia(thumb.getAttribute("data-media-type"), thumb.getAttribute("data-media-src"));
         });
       }
     }
@@ -574,8 +623,7 @@
             if (activeSlide) {
               const thumb = activeSlide.querySelector('.product-gallery-thumb');
               if (thumb) {
-                const newSrc = thumb.getAttribute("data-target-src");
-                updateMainImage(newSrc);
+                updateMainMedia(thumb.getAttribute("data-media-type"), thumb.getAttribute("data-media-src"));
               }
             }
           }

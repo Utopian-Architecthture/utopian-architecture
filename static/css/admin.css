@@ -130,20 +130,33 @@ body.admin-body {
   align-items: center;
   gap: 15px;
   padding: 12px 25px;
-  color: var(--admin-text-muted);
+  color: #3a3a3a;
   text-decoration: none;
   font-size: 15px;
+  font-weight: 500;
   transition: all 0.2s;
   border-left: 3px solid transparent;
 }
 
+.admin-menu-link i {
+  color: #8a8a8a;
+  width: 18px;
+  text-align: center;
+  transition: color 0.2s;
+}
+
 .admin-menu-link:hover, .admin-menu-link.active {
   color: var(--admin-accent);
-  background-color: rgba(144, 110, 73, 0.05);
+  background-color: rgba(144, 110, 73, 0.08);
+}
+
+.admin-menu-link:hover i, .admin-menu-link.active i {
+  color: var(--admin-accent);
 }
 
 .admin-menu-link.active {
   border-left-color: var(--admin-accent);
+  font-weight: 600;
 }
 
 /* Main Content */

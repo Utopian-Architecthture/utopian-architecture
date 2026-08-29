@@ -3,6 +3,63 @@
 {% block title %}Products – UtopiaAdmin{% endblock %}
 
 {% block content %}
+    <style>
+        .media-preview-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .media-preview-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--admin-border);
+            background: #000;
+        }
+        .media-preview-item img,
+        .media-preview-item video {
+            display: block;
+            width: 110px;
+            height: 80px;
+            object-fit: cover;
+            background: #000;
+        }
+        .media-preview-item .media-preview-badge {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+        .media-preview-item .media-preview-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 71, 87, 0.92);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            font-size: 13px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.15s ease;
+        }
+        .media-preview-item .media-preview-remove:hover {
+            transform: scale(1.12);
+        }
+    </style>
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
@@ -30,13 +87,22 @@
             {% for prod in products %}
                 <div class="admin-panel" style="align-items: flex-start; text-align: left; padding: 25px; min-height: auto; border-top: 4px solid var(--admin-accent); position: relative; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease;" onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 10px 30px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 20px rgba(0, 0, 0, 0.05)';">
                     
-                    <div style="width: 100%; margin-bottom: 15px; border-radius: 8px; overflow: hidden; height: 200px; background-image: url('{{ prod.image_url }}'); background-size: cover; background-position: center;">
-                        <span style="position: absolute; top: 35px; left: 35px; background: rgba(0,0,0,0.7); color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;">
+                    <div style="position: relative; width: 100%; margin-bottom: 15px; border-radius: 8px; overflow: hidden; height: 200px; background-image: url('{{ prod.image_url }}'); background-size: cover; background-position: center;">
+                        <span style="position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,0.7); color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;">
                             {% if prod.category_rel %}{{ prod.category_rel.name }}{% if prod.subcategory_rel %} &rarr; {{ prod.subcategory_rel.name }}{% endif %}{% else %}{{ prod.category | replace('-', ' ') | title }}{% endif %}
                         </span>
                         {% if not prod.in_stock %}
-                        <span style="position: absolute; top: 35px; right: 35px; background: rgba(255, 71, 87, 0.9); color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;">
+                        <span style="position: absolute; top: 12px; right: 12px; background: rgba(255, 71, 87, 0.9); color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;">
                             Out of Stock
+                        </span>
+                        {% endif %}
+                        {% set media_items = prod.get_media_items() %}
+                        {% set video_count = media_items | selectattr('type', 'equalto', 'video') | list | length %}
+                        {% set image_extra = (media_items | length) - video_count - 1 %}
+                        {% if video_count or image_extra > 0 %}
+                        <span title="Extra product media" style="position: absolute; bottom: 12px; right: 12px; background: rgba(0,0,0,0.7); color: white; padding: 4px 9px; border-radius: 4px; font-size: 12px; font-weight: 500;">
+                            {% if image_extra > 0 %}<i class="fa-solid fa-images"></i> +{{ image_extra }}{% endif %}
+                            {% if video_count %}<i class="fa-solid fa-film"></i> {{ video_count }} Video{{ 's' if video_count != 1 else '' }}{% endif %}
                         </span>
                         {% endif %}
                     </div>
@@ -79,7 +145,9 @@
                                 data-instock="{{ 'true' if prod.in_stock else 'false' }}"
                                 data-short-description="{{ prod.short_description | e if prod.short_description else '' }}"
                                 data-description="{{ prod.description | e if prod.description else '' }}"
+                                data-image-url="{{ prod.image_url | e if prod.image_url else '' }}"
                                 data-gallery-images="{{ prod.gallery_images | e if prod.gallery_images else '' }}"
+                                data-video-url="{{ prod.video_url | e if prod.video_url else '' }}"
                                 style="box-sizing: border-box; height: 38px; color: #2ed573; border-color: rgba(46, 213, 115, 0.2); background: rgba(46, 213, 115, 0.05); padding: 0 15px; font-weight: 500; transition: all 0.2s; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; cursor: pointer;" 
                                 onmouseover="this.style.background='#2ed573'; this.style.color='#fff';" 
                                 onmouseout="this.style.background='rgba(46, 213, 115, 0.05)'; this.style.color='#2ed573';">
@@ -109,7 +177,7 @@
                 <div class="admin-form-group" style="margin-bottom: 20px; width: 100%;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #252525; text-align: left; font-size: 13px;">Upload Product Image</label>
                     <div style="position: relative; width: 100%; border: 2px dashed var(--admin-border); border-radius: 8px; padding: 15px; background: #fafafa; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='var(--admin-border)'; this.style.background='#fafafa';">
-                        <input type="file" id="prod-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('file-name-display').innerText = this.files[0] ? this.files[0].name : 'Choose an image or drag & drop it here'; document.getElementById('file-name-display').style.color = this.files[0] ? 'var(--admin-accent)' : '#888';">
+                        <input type="file" id="prod-image" name="image" accept="image/*" style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;">
                         <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
                             <i class="fa-solid fa-cloud-arrow-up" style="font-size: 28px; color: var(--admin-accent);"></i>
                             <div style="text-align: left;">
@@ -119,21 +187,28 @@
                         </div>
                     </div>
                     <small id="prod-image-help" style="display: none; color: #666; font-size: 12px; margin-top: 6px;"><i class="fa-solid fa-circle-info text-muted"></i> Leave empty to keep the current image.</small>
+                    <div id="prod-image-preview" class="media-preview-grid" style="display: none;"></div>
                 </div>
 
                 <div class="admin-form-group" style="margin-bottom: 20px; width: 100%;">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #252525; text-align: left; font-size: 13px;">Upload Gallery Images (Optional)</label>
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #252525; text-align: left; font-size: 13px;">Upload Gallery Media &ndash; Images &amp; Videos (Optional)</label>
                     <div style="position: relative; width: 100%; border: 2px dashed var(--admin-border); border-radius: 8px; padding: 15px; background: #fafafa; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.borderColor='var(--admin-accent)'; this.style.background='rgba(144, 110, 73, 0.02)';" onmouseout="this.style.borderColor='var(--admin-border)'; this.style.background='#fafafa';">
-                        <input type="file" id="prod-gallery" name="gallery_images" accept="image/*" multiple style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;" onchange="document.getElementById('gallery-name-display').innerText = this.files.length ? this.files.length + ' file(s) selected' : 'Choose gallery images (select multiple)'; document.getElementById('gallery-name-display').style.color = this.files.length ? 'var(--admin-accent)' : '#888';">
+                        <input type="file" id="prod-gallery" name="gallery_media" accept="image/*,video/*" multiple style="position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; z-index: 10;">
                         <div style="pointer-events: none; display: flex; align-items: center; gap: 15px;">
-                            <i class="fa-solid fa-images" style="font-size: 28px; color: var(--admin-accent);"></i>
+                            <i class="fa-solid fa-photo-film" style="font-size: 28px; color: var(--admin-accent);"></i>
                             <div style="text-align: left;">
-                                <div id="gallery-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose gallery images (select multiple)</div>
-                                <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Supported formats: JPEG, PNG, WEBP</div>
+                                <div id="gallery-name-display" style="font-size: 13px; color: #888; font-weight: 500;">Choose images and/or videos (select multiple)</div>
+                                <div style="font-size: 11px; color: #aaa; margin-top: 2px;">Images: JPEG, PNG, WEBP &nbsp;&bull;&nbsp; Videos: MP4, WEBM, MOV, M4V</div>
                             </div>
                         </div>
                     </div>
-                    <small id="prod-gallery-help" style="display: none; color: #666; font-size: 12px; margin-top: 6px;"><i class="fa-solid fa-circle-info text-muted"></i> Uploading new gallery images will replace existing ones.</small>
+                    <small id="prod-gallery-help" style="display: none; color: #666; font-size: 12px; margin-top: 6px;"><i class="fa-solid fa-circle-info text-muted"></i> New uploads are added to the existing media. Hover an item and click &times; to delete it, or use "Remove all".</small>
+                    <label id="prod-media-remove-wrap" for="prod-media-remove" style="display: none; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #ff4757; cursor: pointer;">
+                        <input type="checkbox" id="prod-media-remove" name="remove_media" value="on" style="width: 15px; height: 15px; cursor: pointer;">
+                        Remove all existing gallery media
+                    </label>
+                    <input type="hidden" name="removed_media" id="prod-removed-media" value="">
+                    <div id="prod-gallery-preview" class="media-preview-grid" style="display: none;"></div>
                 </div>
 
                 <div class="admin-form-group" style="margin-bottom: 12px; width: 100%;">
@@ -236,12 +311,165 @@
             }
         }
 
+        // --- Media preview helpers ---
+        const _objectUrls = [];
+
+        function _clearObjectUrls() {
+            while (_objectUrls.length) {
+                try { URL.revokeObjectURL(_objectUrls.pop()); } catch (e) {}
+            }
+        }
+
+        const VIDEO_EXT_RE = /\.(mp4|webm|ogg|mov|m4v|avi|mkv)(\?|#|$)/i;
+        function looksLikeVideo(url) {
+            if (!url) return false;
+            return VIDEO_EXT_RE.test(url) || url.toLowerCase().indexOf('/video/upload/') !== -1;
+        }
+
+        function _makePreviewItem(it, onRemove) {
+            const kind = it.kind;
+            const item = document.createElement('div');
+            item.className = 'media-preview-item';
+            const media = document.createElement(kind === 'video' ? 'video' : 'img');
+            media.src = it.src;
+            if (kind === 'video') {
+                media.muted = true;
+                media.loop = true;
+                media.autoplay = true;
+                media.controls = true;
+                media.preload = 'metadata';
+                media.playsInline = true;
+                media.play && media.play().catch(() => {});
+            } else {
+                media.loading = 'lazy';
+            }
+            item.appendChild(media);
+            if (it.badge) {
+                const badge = document.createElement('span');
+                badge.className = 'media-preview-badge';
+                badge.textContent = it.badge + (kind === 'video' ? ' • video' : '');
+                item.appendChild(badge);
+            }
+            if (onRemove && it.removable) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'media-preview-remove';
+                btn.title = 'Delete this item';
+                btn.innerHTML = '&times;';
+                btn.addEventListener('click', () => onRemove(it.src));
+                item.appendChild(btn);
+            }
+            return item;
+        }
+
+        function renderPreview(container, items, onRemove) {
+            container.innerHTML = '';
+            if (!items.length) {
+                container.style.display = 'none';
+                return;
+            }
+            items.forEach(it => container.appendChild(_makePreviewItem(it, onRemove)));
+            container.style.display = 'flex';
+        }
+
+        // Build preview entries from a file input's selected files.
+        // kind 'auto' -> detect per file via MIME type.
+        function filesToItems(input, kind) {
+            return Array.from(input.files || []).map(f => {
+                const url = URL.createObjectURL(f);
+                _objectUrls.push(url);
+                const k = kind === 'auto' ? (f.type && f.type.indexOf('video') === 0 ? 'video' : 'image') : kind;
+                return { kind: k, src: url, badge: 'New' };
+            });
+        }
+
+        // Build preview entries from a comma-separated list of existing URLs.
+        // kind 'auto' -> detect per URL via extension.
+        function urlsToItems(csv, kind, removable) {
+            if (!csv) return [];
+            return csv.split(',').map(u => u.trim()).filter(Boolean)
+                .map(u => ({
+                    kind: kind === 'auto' ? (looksLikeVideo(u) ? 'video' : 'image') : kind,
+                    src: u, badge: 'Current', removable: !!removable
+                }));
+        }
+
+        function wireMediaInput(inputId, containerId, kind, nameDisplayId, singular) {
+            const input = document.getElementById(inputId);
+            const container = document.getElementById(containerId);
+            input._existingItems = [];   // preview entries for media already saved on the product
+            input.addEventListener('change', function () {
+                const count = (this.files || []).length;
+                const existing = this._existingItems || [];
+                if (nameDisplayId) {
+                    const disp = document.getElementById(nameDisplayId);
+                    if (count) {
+                        let label = count === 1 ? this.files[0].name : count + ' new file(s) selected';
+                        if (existing.length) label += ' — added to ' + existing.length + ' existing';
+                        disp.innerText = label;
+                    } else {
+                        disp.innerText = singular ? 'Choose ' + singular : 'Choose files';
+                    }
+                    disp.style.color = count ? 'var(--admin-accent)' : '#888';
+                }
+                renderPreview(container, existing.concat(count ? filesToItems(this, kind) : []));
+            });
+        }
+
+        // --- Gallery media preview (supports per-item delete) ---
+        const _removedMedia = new Set();
+
+        function _syncRemovedMediaInput() {
+            document.getElementById('prod-removed-media').value = Array.from(_removedMedia).join(',');
+        }
+
+        function _onRemoveExistingMedia(src) {
+            _removedMedia.add(src);
+            _syncRemovedMediaInput();
+            renderGalleryPreview();
+        }
+
+        function renderGalleryPreview() {
+            const input = document.getElementById('prod-gallery');
+            const removeAll = document.getElementById('prod-media-remove').checked;
+            const existing = (removeAll ? [] : (input._existingItems || []))
+                .filter(it => !_removedMedia.has(it.src));
+            const picked = (input.files && input.files.length) ? filesToItems(input, 'auto') : [];
+
+            renderPreview(document.getElementById('prod-gallery-preview'), existing.concat(picked), _onRemoveExistingMedia);
+
+            const disp = document.getElementById('gallery-name-display');
+            if (picked.length) {
+                let label = picked.length + ' new file(s) selected';
+                if (existing.length) label += ' — added to ' + existing.length + ' existing';
+                disp.innerText = label;
+                disp.style.color = 'var(--admin-accent)';
+            } else if (existing.length) {
+                const vids = existing.filter(it => it.kind === 'video').length;
+                const imgs = existing.length - vids;
+                const parts = [];
+                if (imgs) parts.push(imgs + ' image' + (imgs !== 1 ? 's' : ''));
+                if (vids) parts.push(vids + ' video' + (vids !== 1 ? 's' : ''));
+                disp.innerText = 'Current: ' + parts.join(' + ');
+                disp.style.color = 'var(--admin-accent)';
+            } else {
+                disp.innerText = 'Choose images and/or videos (select multiple)';
+                disp.style.color = '#888';
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const editBtns = document.querySelectorAll('.edit-btn');
             const modal = document.getElementById('catalogModal');
             const form = document.getElementById('catalogForm');
             const modalTitle = document.getElementById('modalTitle');
-            
+
+            wireMediaInput('prod-image', 'prod-image-preview', 'image', 'file-name-display', 'an image or drag & drop it here');
+
+            document.getElementById('prod-gallery')._existingItems = [];
+            document.getElementById('prod-gallery').addEventListener('change', renderGalleryPreview);
+            document.getElementById('prod-media-remove').addEventListener('change', renderGalleryPreview);
+
             // Listen for category selection changes to update subcategory options
             document.getElementById('prod-category').addEventListener('change', function() {
                 updateSubcategories(this.value);
@@ -249,25 +477,29 @@
 
             editBtns.forEach(btn => {
                 btn.addEventListener('click', () => {
+                    _clearObjectUrls();
+
                     document.getElementById('prod-image').value = '';
                     document.getElementById('file-name-display').innerText = 'Choose a new image or drag & drop';
                     document.getElementById('file-name-display').style.color = '#888';
                     document.getElementById('prod-image-help').style.display = 'block';
                     document.getElementById('prod-image').removeAttribute('required');
+                    renderPreview(document.getElementById('prod-image-preview'),
+                        urlsToItems(btn.getAttribute('data-image-url'), 'image'));
 
-                    document.getElementById('prod-gallery').value = '';
-                    const existingGallery = btn.getAttribute('data-gallery-images');
-                    if (existingGallery) {
-                        const count = existingGallery.split(',').length;
-                        document.getElementById('gallery-name-display').innerText = count + ' existing gallery image(s)';
-                        document.getElementById('gallery-name-display').style.color = 'var(--admin-accent)';
-                        document.getElementById('prod-gallery-help').style.display = 'block';
-                    } else {
-                        document.getElementById('gallery-name-display').innerText = 'Choose gallery images (select multiple)';
-                        document.getElementById('gallery-name-display').style.color = '#888';
-                        document.getElementById('prod-gallery-help').style.display = 'none';
-                    }
-                    
+                    const galleryInput = document.getElementById('prod-gallery');
+                    galleryInput.value = '';
+                    document.getElementById('prod-media-remove').checked = false;
+                    _removedMedia.clear();
+                    _syncRemovedMediaInput();
+                    const existingMediaCsv = [btn.getAttribute('data-gallery-images'), btn.getAttribute('data-video-url')]
+                        .filter(Boolean).join(',');
+                    galleryInput._existingItems = urlsToItems(existingMediaCsv, 'auto', true);
+                    const hasExisting = galleryInput._existingItems.length > 0;
+                    document.getElementById('prod-gallery-help').style.display = hasExisting ? 'block' : 'none';
+                    document.getElementById('prod-media-remove-wrap').style.display = hasExisting ? 'flex' : 'none';
+                    renderGalleryPreview();
+
                     const catId = btn.getAttribute('data-category-id');
                     const subId = btn.getAttribute('data-subcategory-id');
                     document.getElementById('prod-category').value = catId || '';
@@ -322,17 +554,25 @@
             const form = document.getElementById('catalogForm');
             const modalTitle = document.getElementById('modalTitle');
             
+            _clearObjectUrls();
+
             document.getElementById('prod-image').value = '';
             document.getElementById('file-name-display').innerText = 'Choose an image or drag & drop it here';
             document.getElementById('file-name-display').style.color = '#888';
             document.getElementById('prod-image-help').style.display = 'none';
             document.getElementById('prod-image').setAttribute('required', 'required');
+            renderPreview(document.getElementById('prod-image-preview'), []);
 
-            document.getElementById('prod-gallery').value = '';
-            document.getElementById('gallery-name-display').innerText = 'Choose gallery images (select multiple)';
-            document.getElementById('gallery-name-display').style.color = '#888';
+            const galleryInputAdd = document.getElementById('prod-gallery');
+            galleryInputAdd.value = '';
+            galleryInputAdd._existingItems = [];
+            _removedMedia.clear();
+            _syncRemovedMediaInput();
+            document.getElementById('prod-media-remove').checked = false;
             document.getElementById('prod-gallery-help').style.display = 'none';
-            
+            document.getElementById('prod-media-remove-wrap').style.display = 'none';
+            renderGalleryPreview();
+
             document.getElementById('prod-category').value = '';
             document.getElementById('prod-subcategory').innerHTML = '<option value="">Select Subcategory</option>';
             
@@ -352,6 +592,7 @@
         function closeCatalogModal() {
             document.getElementById('catalogModal').style.display = 'none';
             document.body.style.overflow = 'auto';
+            _clearObjectUrls();
         }
 
         function closeDeleteModal() {

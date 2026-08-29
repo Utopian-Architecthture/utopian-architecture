@@ -13,7 +13,7 @@ from werkzeug.utils import secure_filename
 
 # Import custom configuration and helpers
 from config import Config
-from helpers import upload_image_to_cloudinary, upload_video_to_cloudinary, delete_image_from_cloudinary, allowed_file, format_product_description, upload_pdf_to_cloudinary
+from helpers import upload_image_to_cloudinary, upload_video_to_cloudinary, delete_image_from_cloudinary, allowed_file, allowed_video_file, format_product_description, upload_pdf_to_cloudinary
 
 # Load environment variables from .env
 load_dotenv()
@@ -71,11 +71,40 @@ class CatalogProduct(db.Model):
     short_description = db.Column(db.Text, nullable=True)
     description = db.Column(db.Text, nullable=True)
     gallery_images = db.Column(db.Text, nullable=True)
+    video_url = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     # Relationships
     category_rel = db.relationship('Category', backref='catalog_products', lazy=True)
     subcategory_rel = db.relationship('Subcategory', backref='catalog_products', lazy=True)
+
+    @staticmethod
+    def _looks_like_video(url):
+        if not url:
+            return False
+        lower = url.lower()
+        video_exts = ('.mp4', '.webm', '.ogg', '.mov', '.m4v', '.avi', '.mkv')
+        return (any(lower.endswith(ext) or (ext + '?') in lower or (ext + '#') in lower for ext in video_exts)
+                or '/video/upload/' in lower)
+
+    def get_media_items(self):
+        """Ordered, de-duplicated media list: [{'type': 'image'|'video', 'url': ...}].
+
+        Primary image first, then gallery media (images and/or videos), then any
+        legacy video_url entries. gallery_images may now hold a mix of both.
+        """
+        items = []
+        seen = set()
+        for group in (self.image_url, self.gallery_images, self.video_url):
+            if not group:
+                continue
+            for url in group.split(','):
+                url = url.strip()
+                if not url or url in seen:
+                    continue
+                seen.add(url)
+                items.append({'type': 'video' if self._looks_like_video(url) else 'image', 'url': url})
+        return items
 
     def __repr__(self):
         return f"<CatalogProduct {self.name}>"
@@ -385,7 +414,7 @@ if os.getenv('FLASK_ENV') != 'production':
             app.logger.error(f"Error seeding site logo setting: {e}")
 
         # Ensure dynamic columns exist in SQLite tables
-        for col_name, col_type in [("gallery_images", "TEXT"), ("category_id", "INTEGER"), ("subcategory_id", "INTEGER")]:
+        for col_name, col_type in [("gallery_images", "TEXT"), ("category_id", "INTEGER"), ("subcategory_id", "INTEGER"), ("video_url", "TEXT")]:
             ensure_table_column('catalog_products', col_name, col_type)
         ensure_table_column('gallery_images', 'video_url', 'TEXT')
         ensure_table_column('subcategories', 'position', 'INTEGER DEFAULT 0')
@@ -1532,6 +1561,15 @@ def _save_local_upload(file, folder_name):
         return None
 
 
+def _upload_catalog_media(file):
+    """Upload a single catalog media file (image or video) and return its URL, or None."""
+    if not file or not file.filename:
+        return None
+    if allowed_video_file(file.filename):
+        return upload_video_to_cloudinary(file, folder_name="catalog_videos") or _save_local_upload(file, 'catalog_videos')
+    return upload_image_to_cloudinary(file, folder_name="catalog") or _save_local_upload(file, 'catalog')
+
+
 @app.route('/admin/ongoing-projects')
 @login_required
 def admin_ongoing_projects():
@@ -1773,15 +1811,15 @@ def admin_add_catalog():
     category_id = request.form.get('category_id')
     subcategory_id = request.form.get('subcategory_id')
     
-    cat_obj = Category.query.get(category_id) if category_id else None
+    cat_obj = db.session.get(Category, category_id) if category_id else None
     if cat_obj:
         category_name = cat_obj.name.lower().replace(" & ", "-").replace(" ", "-")
         cat_display_name = cat_obj.name
     else:
         category_name = "other"
         cat_display_name = "Other"
-        
-    sub_obj = Subcategory.query.get(subcategory_id) if subcategory_id else None
+
+    sub_obj = db.session.get(Subcategory, subcategory_id) if subcategory_id else None
     subcat_display_name = sub_obj.name if sub_obj else "N/A"
             
     name = request.form.get('name')
@@ -1808,17 +1846,16 @@ def admin_add_catalog():
         flash("Invalid file format or upload failed.", "danger")
         return redirect(url_for('admin_catalog'))
 
-    # Handle multiple gallery images upload
-    gallery_files = request.files.getlist('gallery_images')
-    gallery_urls = []
-    for g_file in gallery_files:
-        if g_file and g_file.filename != '':
-            g_url = upload_image_to_cloudinary(g_file, folder_name="catalog")
-            if g_url:
-                gallery_urls.append(g_url)
-    
-    gallery_images_str = ",".join(gallery_urls) if gallery_urls else None
-        
+    # Handle multiple gallery media (images and/or videos)
+    media_files = request.files.getlist('gallery_media')
+    media_urls = []
+    for m_file in media_files:
+        if m_file and m_file.filename != '':
+            m_url = _upload_catalog_media(m_file)
+            if m_url:
+                media_urls.append(m_url)
+    gallery_images_str = ",".join(media_urls) if media_urls else None
+
     try:
         new_prod = CatalogProduct(
             category=category_name,
@@ -1831,7 +1868,8 @@ def admin_add_catalog():
             in_stock=in_stock,
             short_description=short_description,
             description=description,
-            gallery_images=gallery_images_str
+            gallery_images=gallery_images_str,
+            video_url=None
         )
         db.session.add(new_prod)
         db.session.commit()
@@ -1853,7 +1891,7 @@ def admin_edit_catalog(id):
     
     if category_id:
         prod.category_id = int(category_id)
-        cat_obj = Category.query.get(category_id)
+        cat_obj = db.session.get(Category, category_id)
         if cat_obj:
             prod.category = cat_obj.name.lower().replace(" & ", "-").replace(" ", "-")
             cat_display_name = cat_obj.name
@@ -1864,7 +1902,7 @@ def admin_edit_catalog(id):
         
     if subcategory_id:
         prod.subcategory_id = int(subcategory_id)
-        sub_obj = Subcategory.query.get(subcategory_id)
+        sub_obj = db.session.get(Subcategory, subcategory_id)
         subcat_display_name = sub_obj.name if sub_obj else "N/A"
     else:
         prod.subcategory_id = None
@@ -1890,20 +1928,36 @@ def admin_edit_catalog(id):
             flash("Invalid file format or upload failed.", "danger")
             return redirect(url_for('admin_catalog'))
 
-    # Handle multiple gallery images upload
-    gallery_files = request.files.getlist('gallery_images')
-    gallery_urls = []
-    has_new_gallery = False
-    for g_file in gallery_files:
-        if g_file and g_file.filename != '':
-            has_new_gallery = True
-            g_url = upload_image_to_cloudinary(g_file, folder_name="catalog")
-            if g_url:
-                gallery_urls.append(g_url)
-                
-    if has_new_gallery:
-        prod.gallery_images = ",".join(gallery_urls) if gallery_urls else None
-            
+    # Handle multiple gallery media (images and/or videos):
+    #  - newly uploaded media is ADDED to the existing gallery media
+    #  - "remove_media" clears everything
+    #  - "removed_media" is a comma-separated list of individual URLs to drop
+    media_files = request.files.getlist('gallery_media')
+    new_media_urls = []
+    has_new_media = False
+    for m_file in media_files:
+        if m_file and m_file.filename != '':
+            has_new_media = True
+            m_url = _upload_catalog_media(m_file)
+            if m_url:
+                new_media_urls.append(m_url)
+
+    if request.form.get('remove_media') == 'on':
+        prod.gallery_images = None
+        prod.video_url = None
+
+    removed_media = {u.strip() for u in (request.form.get('removed_media') or '').split(',') if u.strip()}
+
+    if has_new_media or removed_media:
+        existing_media = []
+        for group in (prod.gallery_images, prod.video_url):
+            if group:
+                existing_media.extend(u.strip() for u in group.split(',') if u.strip())
+        existing_media = [u for u in existing_media if u not in removed_media]
+        combined_media = existing_media + [u for u in new_media_urls if u not in existing_media]
+        prod.gallery_images = ",".join(combined_media) if combined_media else None
+        prod.video_url = None  # legacy videos are consolidated into gallery_images
+
     try:
         db.session.commit()
         flash("Product updated successfully.", "success")
@@ -1945,7 +1999,8 @@ def admin_duplicate_catalog(id):
             in_stock=prod.in_stock,
             short_description=prod.short_description,
             description=prod.description,
-            gallery_images=prod.gallery_images
+            gallery_images=prod.gallery_images,
+            video_url=prod.video_url
         )
         db.session.add(new_prod)
         db.session.commit()
